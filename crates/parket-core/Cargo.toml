@@ -1,0 +1,11 @@
+[package]
+name = "parket-core"
+description = "Parket core: Parquet reading, filtering and export (no UI)."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+
+[lints]
+workspace = true
