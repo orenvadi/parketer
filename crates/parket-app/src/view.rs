@@ -24,6 +24,7 @@ use crate::app::{self, AppState};
 use crate::i18n::{self, T, t};
 use crate::page_table::{PageCells, PageTable};
 use crate::paging::Pager;
+use crate::titlebar;
 use crate::windows::plan_open;
 
 /// Spinners appear only when something takes longer than this.
@@ -96,6 +97,8 @@ pub struct ParketWindow {
     screen: Screen,
     /// Bumped on every open, so that a slow earlier open cannot win.
     open_generation: u64,
+    /// The window title, also shown in our own title bar under CSD.
+    title: SharedString,
     _watch: Task<()>,
     _appearance: Subscription,
 }
@@ -124,6 +127,7 @@ impl ParketWindow {
             focus,
             screen: Screen::Empty,
             open_generation: 0,
+            title: t(T::AppName).into(),
             _watch: watch,
             _appearance: appearance,
         };
@@ -154,7 +158,8 @@ impl ParketWindow {
         let path = absolute(path);
         self.open_generation += 1;
         let generation = self.open_generation;
-        window.set_window_title(&format!("{} — {}", file_name(&path), t(T::AppName)));
+        self.title = format!("{} — {}", file_name(&path), t(T::AppName)).into();
+        window.set_window_title(&self.title);
         self.screen = Screen::Loading {
             path: path.clone(),
             slow: false,
@@ -689,7 +694,10 @@ impl Render for ParketWindow {
             .on_drop(cx.listener(|this, paths: &ExternalPaths, window, cx| {
                 this.open_paths(paths.paths().to_vec(), window, cx);
             }))
-            .child(body)
+            .when(titlebar::is_client_decorated(window), |this| {
+                this.child(titlebar::render(self.title.clone(), window, cx))
+            })
+            .child(div().flex_1().min_h_0().flex().flex_col().child(body))
     }
 }
 
@@ -1421,6 +1429,45 @@ mod tests {
             Screen::Viewer(v) => v.pager,
             _ => panic!("not in viewer"),
         })
+    }
+
+    #[gpui_kit::test]
+    fn title_bar_only_with_client_decorations(cx: &mut TestAppContext) {
+        setup(cx);
+        let dir = tempfile::tempdir().unwrap();
+        let path = write_file(dir.path(), 10);
+        let (view, cx) = open(cx, path);
+        cx.run_until_parked();
+
+        // Server-side decorations: the compositor draws the frame.
+        assert!(cx.debug_bounds("parket-title").is_none());
+
+        let handle = cx.window_handle();
+        cx.simulate_window_decorations_change(
+            handle,
+            Decorations::Client {
+                tiling: Tiling::default(),
+            },
+        );
+        cx.update(|window, _| window.refresh());
+        cx.run_until_parked();
+
+        let title = cx.debug_bounds("parket-title").expect("title bar drawn");
+        let close = cx.debug_bounds("parket-close").expect("close button drawn");
+        // Both sit in the bar at the top, below the shadow inset.
+        assert!(title.bottom() < px(20.) + titlebar::HEIGHT);
+        assert!(close.bottom() < px(20.) + titlebar::HEIGHT);
+        assert!(cx.debug_bounds("parket-maximize").is_some());
+        assert_eq!(
+            view.read_with(cx, |this, _| this.title.clone()),
+            "t.parquet — Parket"
+        );
+
+        // A click on close removes the window.
+        let close = cx.debug_bounds("parket-close").unwrap().center();
+        cx.simulate_click(close, Modifiers::none());
+        cx.run_until_parked();
+        assert!(!cx.windows().contains(&handle));
     }
 
     #[gpui_kit::test]

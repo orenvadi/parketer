@@ -3,13 +3,14 @@
 use std::path::{Path, PathBuf};
 
 use gpui_kit::TaskExt as _;
-use gpui_kit::component::Theme;
+use gpui_kit::component::{Theme, TitleBar};
 use gpui_kit::{
     App, AppContext as _, BorrowAppContext as _, Bounds, Global, TitlebarOptions, Window,
     WindowBounds, WindowOptions, px, rgb, size,
 };
 
 use crate::recent::{self, RecentFiles};
+use crate::titlebar;
 use crate::view::ParketWindow;
 
 pub struct AppState {
@@ -79,11 +80,12 @@ pub fn open_window(path: Option<PathBuf>, cx: &mut App) {
             window_bounds: Some(WindowBounds::Windowed(bounds)),
             titlebar: Some(TitlebarOptions {
                 title: Some(parket_core::APP_NAME.into()),
-                ..Default::default()
+                ..TitleBar::title_bar_options()
             }),
+            window_decorations: Some(titlebar::requested()),
             app_id: Some("parket".into()),
             window_min_size: Some(size(px(640.), px(420.))),
-            ..Default::default()
+            ..TitleBar::window_options()
         },
         cx,
         move |window, cx| cx.new(|cx| ParketWindow::new(path, window, cx)),
@@ -118,5 +120,8 @@ pub fn sync_theme(window: &mut Window, cx: &mut App) {
         c.ring = base.into();
         c.link = base.into();
         c.link_hover = hover.into();
+        // Rounded corners while floating; gpui-kit squares them when
+        // maximized or tiled and under server-side decorations.
+        theme.window_radius = titlebar::WINDOW_RADIUS;
     });
 }

@@ -6,6 +6,7 @@ mod i18n;
 mod page_table;
 mod paging;
 mod recent;
+mod titlebar;
 mod view;
 mod windows;
 
