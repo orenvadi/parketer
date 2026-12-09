@@ -21,3 +21,7 @@ testdata *ARGS:
 # Format the code.
 fmt:
     cargo fmt --all
+
+# Inspect a Parquet file: `just inspect info FILE`, `just inspect page FILE 3`, `just inspect bench FILE`.
+inspect *ARGS:
+    cargo run --release -q -p parket-inspect -- {{ARGS}}
