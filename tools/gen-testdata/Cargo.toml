@@ -1,0 +1,16 @@
+[package]
+name = "gen-testdata"
+description = "Generates Parquet test files for Parket (outside git, ~/parket-testdata)."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+parket-core.workspace = true
+anyhow.workspace = true
+clap.workspace = true
+arrow = { workspace = true, features = ["prettyprint"] }
+parquet = { workspace = true, features = ["arrow", "zstd", "snap"] }
+
+[lints]
+workspace = true
