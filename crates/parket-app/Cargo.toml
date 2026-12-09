@@ -1,0 +1,17 @@
+[package]
+name = "parket-app"
+description = "Parket desktop application (gpui + gpui-kit)."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "parket"
+path = "src/main.rs"
+
+[dependencies]
+parket-core.workspace = true
+gpui-kit.workspace = true
+
+[lints]
+workspace = true
