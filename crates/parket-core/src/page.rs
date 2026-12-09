@@ -1,0 +1,278 @@
+//! Reading one page (at most [`MAX_PAGE_ROWS`] rows) of a file.
+
+use std::sync::Arc;
+
+use arrow::array::{Array, ArrayRef, RecordBatch};
+use arrow::compute::{cast, concat_batches};
+use arrow::datatypes::{DataType, Field, Schema, SchemaRef};
+use parquet::arrow::arrow_reader::{ParquetRecordBatchReaderBuilder, RowSelection, RowSelector};
+
+use crate::error::ParketError;
+use crate::file::ParquetFile;
+use crate::format::{FormatOptions, format_cell};
+
+/// Largest page the UI shows at once.
+pub const MAX_PAGE_ROWS: usize = 1000;
+
+/// A slice of rows `offset .. offset + num_rows()` of the file.
+#[derive(Clone, Debug)]
+pub struct Page {
+    /// Row number (0-based, in the whole file) of the first row.
+    pub offset: u64,
+    pub batch: RecordBatch,
+}
+
+impl Page {
+    pub fn num_rows(&self) -> usize {
+        self.batch.num_rows()
+    }
+
+    pub fn num_columns(&self) -> usize {
+        self.batch.num_columns()
+    }
+
+    /// Display text of a cell; `None` is NULL (the UI shows it as "пусто").
+    pub fn cell(&self, row: usize, col: usize, options: &FormatOptions) -> Option<String> {
+        format_cell(self.batch.column(col).as_ref(), row, options)
+    }
+}
+
+impl ParquetFile {
+    /// Number of pages of `page_size` rows; at least 1 (an empty file has one empty page).
+    pub fn page_count(&self, page_size: usize) -> u64 {
+        let size = page_size.clamp(1, MAX_PAGE_ROWS) as u64;
+        self.num_rows().div_ceil(size).max(1)
+    }
+
+    /// Reads page number `page` (0-based) of `page_size` rows.
+    pub fn read_page_number(&self, page: u64, page_size: usize) -> Result<Page, ParketError> {
+        let size = page_size.clamp(1, MAX_PAGE_ROWS);
+        self.read_page(page.saturating_mul(size as u64), size)
+    }
+
+    /// Reads rows `offset .. offset + limit` (limit is capped at
+    /// [`MAX_PAGE_ROWS`] and at the end of the file).
+    ///
+    /// Only the row groups that hold these rows are read, and within them a
+    /// [`RowSelection`] skips other rows; with an offset index whole pages
+    /// are skipped without being read or decoded.
+    pub fn read_page(&self, offset: u64, limit: usize) -> Result<Page, ParketError> {
+        let path = &self.info().path;
+        let end = offset
+            .saturating_add(limit.min(MAX_PAGE_ROWS) as u64)
+            .min(self.num_rows());
+        if offset >= end {
+            return Ok(Page {
+                offset,
+                batch: RecordBatch::new_empty(display_schema(self.schema())),
+            });
+        }
+
+        let groups = &self.info().row_groups;
+        // First group whose end is past `offset`, then all groups up to `end`.
+        let first = groups.partition_point(|g| g.end_row() <= offset);
+        let last = groups.partition_point(|g| g.first_row < end);
+        let selected: Vec<usize> = (first..last).collect();
+        let base = groups[first].first_row;
+        let total: u64 = groups[first..last].iter().map(|g| g.num_rows).sum();
+
+        let skip_before = (offset - base) as usize;
+        let take = (end - offset) as usize;
+        let skip_after = total as usize - skip_before - take;
+        let mut selectors = Vec::with_capacity(3);
+        if skip_before > 0 {
+            selectors.push(RowSelector::skip(skip_before));
+        }
+        selectors.push(RowSelector::select(take));
+        if skip_after > 0 {
+            selectors.push(RowSelector::skip(skip_after));
+        }
+
+        let file = self
+            .file
+            .try_clone()
+            .map_err(|e| ParketError::from_io(&e).with_path(path))?;
+        let reader =
+            ParquetRecordBatchReaderBuilder::new_with_metadata(file, self.metadata.clone())
+                .with_row_groups(selected)
+                .with_row_selection(RowSelection::from(selectors))
+                .with_batch_size(take)
+                .build()
+                .map_err(|e| ParketError::from_parquet(e).with_path(path))?;
+
+        let mut batches = Vec::new();
+        for batch in reader {
+            batches.push(batch.map_err(|e| ParketError::from_arrow(e).with_path(path))?);
+        }
+        let batch = match batches.len() {
+            1 => batches.pop().expect("one batch"),
+            _ => concat_batches(self.schema(), &batches)
+                .map_err(|e| ParketError::from_arrow(e).with_path(path))?,
+        };
+        let batch = undictionary(batch).map_err(|e| ParketError::from_arrow(e).with_path(path))?;
+        Ok(Page { offset, batch })
+    }
+}
+
+/// Schema with top-level dictionary columns replaced by their value type.
+fn display_schema(schema: &SchemaRef) -> SchemaRef {
+    if !schema
+        .fields()
+        .iter()
+        .any(|f| matches!(f.data_type(), DataType::Dictionary(..)))
+    {
+        return schema.clone();
+    }
+    let fields: Vec<Field> = schema
+        .fields()
+        .iter()
+        .map(|f| match f.data_type() {
+            DataType::Dictionary(_, value) => f.as_ref().clone().with_data_type(*value.clone()),
+            _ => f.as_ref().clone(),
+        })
+        .collect();
+    Arc::new(Schema::new_with_metadata(fields, schema.metadata().clone()))
+}
+
+/// Decodes top-level dictionary columns, so that formatting reads values directly.
+fn undictionary(batch: RecordBatch) -> Result<RecordBatch, arrow::error::ArrowError> {
+    let schema = display_schema(batch.schema_ref());
+    if Arc::ptr_eq(&schema, batch.schema_ref()) {
+        return Ok(batch);
+    }
+    let columns = batch
+        .columns()
+        .iter()
+        .zip(schema.fields())
+        .map(|(col, field)| -> Result<ArrayRef, _> {
+            if col.data_type() == field.data_type() {
+                Ok(col.clone())
+            } else {
+                cast(col.as_ref(), field.data_type())
+            }
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    RecordBatch::try_new(schema, columns)
+}
+
+#[cfg(test)]
+mod tests {
+    use arrow::array::{AsArray, DictionaryArray};
+    use arrow::datatypes::{Int32Type, Int64Type};
+
+    use super::*;
+    use crate::testutil::{self, Options};
+
+    fn ids(page: &Page) -> Vec<i64> {
+        page.batch
+            .column(0)
+            .as_primitive::<Int64Type>()
+            .values()
+            .to_vec()
+    }
+
+    fn check_boundaries(options: Options) {
+        let dir = tempfile::tempdir().unwrap();
+        // 2_150 rows, row groups of 250 rows, pages of 50 rows.
+        let path = testutil::write_file(dir.path(), "p.parquet", 2_150, options);
+        let file = ParquetFile::open(&path).unwrap();
+        assert_eq!(file.page_count(1000), 3);
+
+        // First page: spans row groups 0..4.
+        let page = file.read_page_number(0, 1000).unwrap();
+        assert_eq!(page.offset, 0);
+        assert_eq!(ids(&page), (0..1000).collect::<Vec<_>>());
+
+        // Middle page.
+        let page = file.read_page_number(1, 1000).unwrap();
+        assert_eq!(ids(&page), (1000..2000).collect::<Vec<_>>());
+
+        // Last, partial page.
+        let page = file.read_page_number(2, 1000).unwrap();
+        assert_eq!(page.offset, 2000);
+        assert_eq!(ids(&page), (2000..2150).collect::<Vec<_>>());
+
+        // Across one row-group boundary (rows 240..260), inside pages.
+        let page = file.read_page(240, 20).unwrap();
+        assert_eq!(ids(&page), (240..260).collect::<Vec<_>>());
+
+        // Exactly one row group, aligned on both ends.
+        let page = file.read_page(500, 250).unwrap();
+        assert_eq!(ids(&page), (500..750).collect::<Vec<_>>());
+
+        // Last row only; past the end is empty.
+        assert_eq!(ids(&file.read_page(2149, 1000).unwrap()), vec![2149]);
+        let page = file.read_page(2150, 1000).unwrap();
+        assert_eq!(page.num_rows(), 0);
+        assert_eq!(page.num_columns(), testutil::COLUMNS);
+        assert_eq!(file.read_page_number(99, 1000).unwrap().num_rows(), 0);
+
+        // The limit is capped at MAX_PAGE_ROWS.
+        assert_eq!(file.read_page(0, 5000).unwrap().num_rows(), MAX_PAGE_ROWS);
+
+        // Values of other columns follow the rows.
+        let opts = FormatOptions::default();
+        let page = file.read_page(1007, 3).unwrap();
+        assert_eq!(page.cell(0, 1, &opts).as_deref(), Some("row 1007"));
+        assert_eq!(page.cell(1, 1, &opts), None); // 1008 % 7 == 0 -> NULL
+        assert_eq!(page.cell(0, 2, &opts).as_deref(), Some("1017.07"));
+        assert_eq!(
+            page.cell(0, 3, &opts).as_deref(),
+            Some("1970-01-01T00:16:47.000Z")
+        );
+    }
+
+    #[test]
+    fn page_boundaries_with_page_index() {
+        check_boundaries(Options::default());
+    }
+
+    #[test]
+    fn page_boundaries_without_page_index() {
+        check_boundaries(Options {
+            page_index: false,
+            ..Options::default()
+        });
+    }
+
+    #[test]
+    fn page_boundaries_single_row_group() {
+        check_boundaries(Options {
+            rows_per_group: 1_000_000,
+            ..Options::default()
+        });
+    }
+
+    #[test]
+    fn small_file_is_one_page() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = testutil::write_file(dir.path(), "s.parquet", 37, Options::default());
+        let file = ParquetFile::open(&path).unwrap();
+        assert_eq!(file.page_count(1000), 1);
+        assert_eq!(
+            ids(&file.read_page_number(0, 1000).unwrap()),
+            (0..37).collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
+    fn empty_file_has_one_empty_page() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = testutil::write_file(dir.path(), "e.parquet", 0, Options::default());
+        let file = ParquetFile::open(&path).unwrap();
+        assert_eq!(file.num_rows(), 0);
+        assert_eq!(file.page_count(1000), 1);
+        let page = file.read_page_number(0, 1000).unwrap();
+        assert_eq!(page.num_rows(), 0);
+        assert_eq!(page.num_columns(), testutil::COLUMNS);
+    }
+
+    #[test]
+    fn dictionaries_are_decoded() {
+        let dict: DictionaryArray<Int32Type> = vec!["a", "b", "a"].into_iter().collect();
+        let batch = RecordBatch::try_from_iter([("d", Arc::new(dict) as ArrayRef)]).unwrap();
+        let plain = undictionary(batch).unwrap();
+        assert_eq!(plain.schema().field(0).data_type(), &DataType::Utf8);
+        assert_eq!(plain.column(0).as_string::<i32>().value(2), "a");
+    }
+}

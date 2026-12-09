@@ -10,7 +10,7 @@ parket-core.workspace = true
 anyhow.workspace = true
 clap.workspace = true
 arrow = { workspace = true, features = ["prettyprint"] }
-parquet = { workspace = true, features = ["arrow", "zstd", "snap"] }
+parquet.workspace = true
 
 [lints]
 workspace = true

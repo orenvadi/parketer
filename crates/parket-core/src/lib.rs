@@ -1,10 +1,44 @@
 //! Parket core: everything that does not depend on the UI.
 //!
-//! Stage 0 is only a placeholder. Reading Parquet metadata and pages,
-//! filtering and export arrive in the following stages.
+//! - [`ParquetFile::open`] reads only the footer (and the offset index, if
+//!   present) and describes the file: [`FileInfo`], schema tree, row groups.
+//! - [`ParquetFile::read_page`] reads one page of at most [`MAX_PAGE_ROWS`]
+//!   rows, touching only the row groups and pages that hold them.
+//! - [`format`] turns cells into display text (and base64 for export).
+//! - [`ParketError`] classifies failures with RU/EN messages.
+
+pub mod error;
+pub mod file;
+pub mod format;
+pub mod page;
+pub mod types;
+
+pub use error::{ErrorKind, ParketError};
+pub use file::{FileInfo, IndexPresence, PageIndexInfo, ParquetFile, RowGroupInfo};
+pub use format::{BinaryFormat, FormatOptions};
+pub use page::{MAX_PAGE_ROWS, Page};
+pub use types::{TypeCategory, TypeNode};
 
 /// Name of the application, shared by the UI and tools.
 pub const APP_NAME: &str = "Parket";
+
+/// Interface language for human-readable texts.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum Lang {
+    #[default]
+    Ru,
+    En,
+}
+
+impl Lang {
+    /// Picks the text for this language.
+    pub fn pick<'a>(self, ru: &'a str, en: &'a str) -> &'a str {
+        match self {
+            Lang::Ru => ru,
+            Lang::En => en,
+        }
+    }
+}
 
 /// Formats a byte count with binary units (KiB, MiB, GiB), one decimal.
 pub fn format_bytes(bytes: u64) -> String {
@@ -20,6 +54,9 @@ pub fn format_bytes(bytes: u64) -> String {
     }
     format!("{value:.1} {}", UNITS[unit])
 }
+
+#[cfg(test)]
+pub(crate) mod testutil;
 
 #[cfg(test)]
 mod tests {
