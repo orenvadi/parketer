@@ -1,0 +1,13 @@
+[package]
+name = "parket-inspect"
+description = "Command-line check of parket-core: file info, schema, pages, timings."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+parket-core.workspace = true
+clap.workspace = true
+
+[lints]
+workspace = true

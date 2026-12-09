@@ -1,0 +1,398 @@
+//! Manual check of parket-core from the terminal: file info, schema, a page,
+//! and timings (`bench`).
+
+use std::path::PathBuf;
+use std::process::ExitCode;
+use std::time::Instant;
+
+use clap::{Parser, Subcommand, ValueEnum};
+use parket_core::{
+    FormatOptions, IndexPresence, Lang, MAX_PAGE_ROWS, ParketError, ParquetFile, TypeNode,
+    format_bytes,
+};
+
+#[derive(Parser)]
+#[command(about = "Inspect a Parquet file with parket-core")]
+struct Args {
+    #[command(subcommand)]
+    command: Command,
+
+    /// Language of messages and type names.
+    #[arg(long, value_enum, global = true, default_value_t = LangArg::Ru)]
+    lang: LangArg,
+}
+
+#[derive(Subcommand)]
+enum Command {
+    /// File info, row groups and the schema tree.
+    Info {
+        file: PathBuf,
+        /// List every row group.
+        #[arg(long)]
+        row_groups: bool,
+    },
+    /// Print page N (0-based) of the file.
+    Page {
+        file: PathBuf,
+        #[arg(default_value_t = 0)]
+        number: u64,
+        /// Rows per page (at most 1000).
+        #[arg(long, default_value_t = MAX_PAGE_ROWS)]
+        size: usize,
+        /// How many rows of the page to print.
+        #[arg(long, default_value_t = 20)]
+        rows: usize,
+        /// Cut cells longer than this many characters.
+        #[arg(long, default_value_t = 40)]
+        width: usize,
+        /// Print every row as `column = value` lines instead of a table.
+        #[arg(long)]
+        vertical: bool,
+    },
+    /// Time open + first page, random pages and the last page; peak memory.
+    Bench {
+        file: PathBuf,
+        /// Number of random pages.
+        #[arg(long, default_value_t = 5)]
+        random: usize,
+        #[arg(long, default_value_t = 1)]
+        seed: u64,
+    },
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+enum LangArg {
+    Ru,
+    En,
+}
+
+fn main() -> ExitCode {
+    let args = Args::parse();
+    let lang = match args.lang {
+        LangArg::Ru => Lang::Ru,
+        LangArg::En => Lang::En,
+    };
+    let result = match args.command {
+        Command::Info { file, row_groups } => info(&file, row_groups, lang),
+        Command::Page {
+            file,
+            number,
+            size,
+            rows,
+            width,
+            vertical,
+        } => page(&file, number, size, rows, width, vertical, lang),
+        Command::Bench { file, random, seed } => bench(&file, random, seed),
+    };
+    match result {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("{}", e.message(lang));
+            if let Some(path) = &e.path {
+                eprintln!("  {}: {}", lang.pick("файл", "file"), path.display());
+            }
+            eprintln!("  {:?}: {}", e.kind, e.details);
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn presence(p: IndexPresence, lang: Lang) -> &'static str {
+    match p {
+        IndexPresence::All => lang.pick("есть", "yes"),
+        IndexPresence::Partial => lang.pick("частично", "partial"),
+        IndexPresence::None => lang.pick("нет", "no"),
+    }
+}
+
+fn info(path: &PathBuf, all_groups: bool, lang: Lang) -> Result<(), ParketError> {
+    let started = Instant::now();
+    let file = ParquetFile::open(path)?;
+    let elapsed = started.elapsed();
+    let info = file.info();
+    let l = |ru, en| lang.pick(ru, en);
+
+    println!("{}: {}", l("Файл", "File"), info.path.display());
+    println!(
+        "{}: {} ({} байт)",
+        l("Размер", "Size"),
+        format_bytes(info.file_bytes),
+        info.file_bytes
+    );
+    println!("{}: {}", l("Строк", "Rows"), info.num_rows);
+    println!(
+        "{}: {}, {}: {}",
+        l("Колонок", "Columns"),
+        info.schema.len(),
+        l("листовых", "leaf"),
+        info.leaf_columns
+    );
+    println!("Row groups: {}", info.row_groups.len());
+    println!(
+        "{}: {}",
+        l("Сжатие", "Compression"),
+        info.compression.join(", ")
+    );
+    println!(
+        "{}: column index {}, offset index {}",
+        l("Индекс страниц", "Page index"),
+        presence(info.page_index.column_index, lang),
+        presence(info.page_index.offset_index, lang)
+    );
+    println!(
+        "{}: {}",
+        l("Создан", "Created by"),
+        info.created_by.as_deref().unwrap_or("-")
+    );
+    println!(
+        "{}: {}",
+        l("Версия формата", "Format version"),
+        info.format_version
+    );
+    println!(
+        "{}: {:.1} ms",
+        l("Открытие", "Open time"),
+        elapsed.as_secs_f64() * 1e3
+    );
+
+    println!();
+    let groups = &info.row_groups;
+    let shown: Vec<_> = if all_groups || groups.len() <= 6 {
+        groups.iter().collect()
+    } else {
+        groups[..3]
+            .iter()
+            .chain(&groups[groups.len() - 2..])
+            .collect()
+    };
+    for (i, rg) in shown.iter().enumerate() {
+        if !all_groups && groups.len() > 6 && i == 3 {
+            println!("  … {} …", groups.len() - 5);
+        }
+        println!(
+            "  RG {:>4}: {} {:>10}..{:<10} ({} {}), {}",
+            rg.index,
+            l("строки", "rows"),
+            rg.first_row,
+            rg.end_row(),
+            rg.num_rows,
+            l("шт.", "rows"),
+            format_bytes(rg.compressed_bytes)
+        );
+    }
+
+    println!();
+    println!("{}:", l("Схема", "Schema"));
+    for node in &info.schema {
+        print_node(node, 1, lang);
+    }
+    Ok(())
+}
+
+fn print_node(node: &TypeNode, depth: usize, lang: Lang) {
+    let null = if node.nullable { "" } else { " NOT NULL" };
+    println!(
+        "{}{}: {} — {}{null}",
+        "  ".repeat(depth),
+        node.name,
+        node.label(lang),
+        node.type_name
+    );
+    if let Some(pq) = &node.parquet_type
+        && !pq.contains('\n')
+    {
+        println!("{}    parquet: {pq}", "  ".repeat(depth));
+    }
+    for child in &node.children {
+        print_node(child, depth + 1, lang);
+    }
+}
+
+fn cut(text: &str, width: usize) -> String {
+    let one_line: String = text
+        .chars()
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .collect();
+    if one_line.chars().count() <= width {
+        one_line
+    } else {
+        let mut s: String = one_line.chars().take(width.saturating_sub(1)).collect();
+        s.push('…');
+        s
+    }
+}
+
+fn page(
+    path: &PathBuf,
+    number: u64,
+    size: usize,
+    rows: usize,
+    width: usize,
+    vertical: bool,
+    lang: Lang,
+) -> Result<(), ParketError> {
+    let file = ParquetFile::open(path)?;
+    let started = Instant::now();
+    let page = file.read_page_number(number, size)?;
+    let elapsed = started.elapsed();
+    let opts = FormatOptions {
+        lang,
+        ..FormatOptions::default()
+    };
+    let empty = lang.pick("пусто", "empty");
+
+    println!(
+        "{} {} / {}: {} {}..{} ({} {}), {:.1} ms",
+        lang.pick("Страница", "Page"),
+        number,
+        file.page_count(size),
+        lang.pick("строки", "rows"),
+        page.offset,
+        page.offset + page.num_rows() as u64,
+        page.num_rows(),
+        lang.pick("шт.", "rows"),
+        elapsed.as_secs_f64() * 1e3
+    );
+    let names: Vec<String> = page
+        .batch
+        .schema()
+        .fields()
+        .iter()
+        .map(|f| f.name().clone())
+        .collect();
+    let shown = rows.min(page.num_rows());
+
+    if vertical {
+        for row in 0..shown {
+            println!("--- #{}", page.offset + row as u64);
+            for (col, name) in names.iter().enumerate() {
+                let value = page.cell(row, col, &opts);
+                println!(
+                    "  {name} = {}",
+                    value.map_or(format!("<{empty}>"), |v| cut(&v, width))
+                );
+            }
+        }
+        return Ok(());
+    }
+
+    let mut table: Vec<Vec<String>> = vec![
+        std::iter::once("#".to_string())
+            .chain(names.iter().map(|n| cut(n, width)))
+            .collect(),
+    ];
+    for row in 0..shown {
+        let mut line = vec![(page.offset + row as u64).to_string()];
+        for col in 0..names.len() {
+            line.push(
+                page.cell(row, col, &opts)
+                    .map_or(format!("<{empty}>"), |v| cut(&v, width)),
+            );
+        }
+        table.push(line);
+    }
+    let widths: Vec<usize> = (0..table[0].len())
+        .map(|c| {
+            table
+                .iter()
+                .map(|r| r[c].chars().count())
+                .max()
+                .unwrap_or(0)
+        })
+        .collect();
+    for line in &table {
+        let cells: Vec<String> = line
+            .iter()
+            .zip(&widths)
+            .map(|(cell, w)| format!("{cell}{}", " ".repeat(w - cell.chars().count())))
+            .collect();
+        println!("{}", cells.join(" │ ").trim_end());
+    }
+    if shown < page.num_rows() {
+        println!(
+            "… {} {}",
+            page.num_rows() - shown,
+            lang.pick("строк не показано (--rows)", "more rows (--rows)")
+        );
+    }
+    Ok(())
+}
+
+/// Peak resident memory of this process (Linux), in bytes.
+fn peak_rss() -> Option<u64> {
+    let status = std::fs::read_to_string("/proc/self/status").ok()?;
+    let line = status.lines().find(|l| l.starts_with("VmHWM:"))?;
+    let kb: u64 = line.split_whitespace().nth(1)?.parse().ok()?;
+    Some(kb * 1024)
+}
+
+fn bench(path: &PathBuf, random: usize, seed: u64) -> Result<(), ParketError> {
+    let ms = |t: Instant| t.elapsed().as_secs_f64() * 1e3;
+    // Render every cell, as the UI would, so formatting cost is included.
+    let opts = FormatOptions::default();
+    let touch = |page: &parket_core::Page| {
+        let mut chars = 0usize;
+        for row in 0..page.num_rows() {
+            for col in 0..page.num_columns() {
+                chars += page.cell(row, col, &opts).map_or(0, |s| s.len());
+            }
+        }
+        chars
+    };
+
+    let t = Instant::now();
+    let file = ParquetFile::open(path)?;
+    let open_ms = ms(t);
+    let first = file.read_page_number(0, MAX_PAGE_ROWS)?;
+    touch(&first);
+    let first_ms = ms(t);
+
+    let pages = file.page_count(MAX_PAGE_ROWS);
+    let mut state = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1;
+    let mut random_ms = Vec::with_capacity(random);
+    for _ in 0..random {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        let number = state % pages;
+        let t = Instant::now();
+        let page = file.read_page_number(number, MAX_PAGE_ROWS)?;
+        touch(&page);
+        random_ms.push(ms(t));
+    }
+
+    let t = Instant::now();
+    let last = file.read_page_number(pages - 1, MAX_PAGE_ROWS)?;
+    touch(&last);
+    let last_ms = ms(t);
+
+    let random_max = random_ms.iter().cloned().fold(0.0, f64::max);
+    let random_avg = random_ms.iter().sum::<f64>() / random_ms.len().max(1) as f64;
+    let peak = peak_rss().unwrap_or(0);
+    let info = file.info();
+    println!("file            {}", path.display());
+    println!(
+        "size            {} ({} rows, {} row groups, offset index {:?})",
+        format_bytes(info.file_bytes),
+        info.num_rows,
+        info.row_groups.len(),
+        info.page_index.offset_index
+    );
+    println!("open            {open_ms:.1} ms");
+    println!("open+first page {first_ms:.1} ms");
+    println!("random pages    avg {random_avg:.1} ms, max {random_max:.1} ms ({random} pages)");
+    println!("last page       {last_ms:.1} ms");
+    println!("peak RSS        {}", format_bytes(peak));
+    println!(
+        "TSV\t{}\t{}\t{:.1}\t{:.1}\t{:.1}\t{:.1}\t{:.1}\t{}",
+        path.file_name().unwrap_or_default().to_string_lossy(),
+        info.file_bytes,
+        open_ms,
+        first_ms,
+        random_avg,
+        random_max,
+        last_ms,
+        peak
+    );
+    Ok(())
+}
