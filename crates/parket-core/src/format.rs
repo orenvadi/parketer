@@ -71,6 +71,21 @@ pub fn format_cell(array: &dyn Array, row: usize, options: &FormatOptions) -> Op
     Some(out)
 }
 
+/// A whole row as a one-line JSON object `{"column": value, ...}`.
+pub fn row_json(batch: &arrow::array::RecordBatch, row: usize, options: &FormatOptions) -> String {
+    let mut out = String::from("{");
+    for (ix, field) in batch.schema_ref().fields().iter().enumerate() {
+        if ix > 0 {
+            out.push(',');
+        }
+        write_text(field.name(), true, &mut out);
+        out.push(':');
+        write_json_item(batch.column(ix).as_ref(), row, options, &mut out);
+    }
+    out.push('}');
+    out
+}
+
 /// Writes one non-null value. In `json` mode text-like values are quoted.
 fn write_value(array: &dyn Array, row: usize, opts: &FormatOptions, json: bool, out: &mut String) {
     use DataType::*;

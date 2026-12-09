@@ -15,7 +15,7 @@ pub mod types;
 
 pub use error::{ErrorKind, ParketError};
 pub use file::{FileInfo, IndexPresence, PageIndexInfo, ParquetFile, RowGroupInfo};
-pub use format::{BinaryFormat, FormatOptions};
+pub use format::{BinaryFormat, FormatOptions, format_cell, row_json};
 pub use page::{MAX_PAGE_ROWS, Page};
 pub use types::{TypeCategory, TypeNode};
 

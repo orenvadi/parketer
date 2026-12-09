@@ -9,7 +9,7 @@ use parquet::arrow::arrow_reader::{ParquetRecordBatchReaderBuilder, RowSelection
 
 use crate::error::ParketError;
 use crate::file::ParquetFile;
-use crate::format::{FormatOptions, format_cell};
+use crate::format::{FormatOptions, format_cell, row_json};
 
 /// Largest page the UI shows at once.
 pub const MAX_PAGE_ROWS: usize = 1000;
@@ -34,6 +34,11 @@ impl Page {
     /// Display text of a cell; `None` is NULL (the UI shows it as "пусто").
     pub fn cell(&self, row: usize, col: usize, options: &FormatOptions) -> Option<String> {
         format_cell(self.batch.column(col).as_ref(), row, options)
+    }
+
+    /// The whole row as a one-line JSON object `{"column": value, ...}`.
+    pub fn row_json(&self, row: usize, options: &FormatOptions) -> String {
+        row_json(&self.batch, row, options)
     }
 }
 
@@ -88,6 +93,11 @@ impl ParquetFile {
             selectors.push(RowSelector::skip(skip_after));
         }
 
+        // Cloned handles share the seek position: one read at a time.
+        let _guard = self
+            .read_lock
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         let file = self
             .file
             .try_clone()
@@ -241,6 +251,45 @@ mod tests {
             rows_per_group: 1_000_000,
             ..Options::default()
         });
+    }
+
+    #[test]
+    fn row_as_json() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = testutil::write_file(dir.path(), "j.parquet", 10, Options::default());
+        let file = ParquetFile::open(&path).unwrap();
+        let page = file.read_page(0, 10).unwrap();
+        let opts = FormatOptions::default();
+        assert_eq!(
+            page.row_json(0, &opts),
+            r#"{"id":0,"name":null,"amount":0.00,"ts":"1970-01-01T00:00:00.000Z"}"#
+        );
+        assert_eq!(
+            page.row_json(3, &opts),
+            r#"{"id":3,"name":"row 3","amount":3.03,"ts":"1970-01-01T00:00:03.000Z"}"#
+        );
+    }
+
+    #[test]
+    fn concurrent_reads_are_safe() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = testutil::write_file(dir.path(), "c.parquet", 3_000, Options::default());
+        let file = std::sync::Arc::new(ParquetFile::open(&path).unwrap());
+        let handles: Vec<_> = (0..8)
+            .map(|t| {
+                let file = file.clone();
+                std::thread::spawn(move || {
+                    for i in 0..20u64 {
+                        let offset = (t * 37 + i * 101) % 2_900;
+                        let page = file.read_page(offset, 50).unwrap();
+                        assert_eq!(ids(&page)[0], offset as i64);
+                    }
+                })
+            })
+            .collect();
+        for h in handles {
+            h.join().unwrap();
+        }
     }
 
     #[test]

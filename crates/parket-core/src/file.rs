@@ -79,9 +79,11 @@ pub struct FileInfo {
 
 /// An open Parquet file. Reading pages goes through [`ParquetFile::read_page`].
 ///
-/// Reads share one OS file handle, so call them from one thread at a time.
+/// `Send + Sync`: reads from several threads are serialised internally,
+/// because they share one OS file handle (and its seek position).
 pub struct ParquetFile {
     pub(crate) file: File,
+    pub(crate) read_lock: std::sync::Mutex<()>,
     pub(crate) metadata: ArrowReaderMetadata,
     info: FileInfo,
 }
@@ -115,6 +117,7 @@ impl ParquetFile {
         let info = describe(path, file_bytes, metadata.metadata(), metadata.schema());
         Ok(Self {
             file,
+            read_lock: std::sync::Mutex::new(()),
             metadata,
             info,
         })
