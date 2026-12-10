@@ -15,6 +15,8 @@ gpui-kit.workspace = true
 chrono = { workspace = true, features = ["clock"] }
 serde = { version = "1", features = ["derive"] }
 serde_json.workspace = true
+# The window icon type of GPUI (`image::RgbaImage`); same version as GPUI uses.
+image = { version = "0.25", default-features = false, features = ["png"] }
 
 [dev-dependencies]
 tempfile.workspace = true

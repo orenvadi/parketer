@@ -65,11 +65,16 @@ impl RecentFiles {
 
 /// `$XDG_CONFIG_HOME/parket/recent.json`, or `~/.config/parket/recent.json`.
 pub fn default_path() -> Option<PathBuf> {
+    config_file("recent.json")
+}
+
+/// `$XDG_CONFIG_HOME/parket/<name>`, or `~/.config/parket/<name>`.
+pub fn config_file(name: &str) -> Option<PathBuf> {
     let base = std::env::var_os("XDG_CONFIG_HOME")
         .filter(|v| !v.is_empty())
         .map(PathBuf::from)
         .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))?;
-    Some(base.join("parket").join("recent.json"))
+    Some(base.join("parket").join(name))
 }
 
 #[cfg(test)]

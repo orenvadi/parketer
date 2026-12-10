@@ -20,7 +20,7 @@ use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use parket_core::{
     Condition, ErrorKind, Export, ExportFormat, ExportOptions, ExportOutcome, Filter, FilterScan,
-    MAX_PAGE_ROWS, ParketError, ParquetFile, ScanProgress, TypeNode,
+    Lang, MAX_PAGE_ROWS, ParketError, ParquetFile, ScanProgress, TypeNode,
 };
 
 use crate::actions::*;
@@ -28,8 +28,10 @@ use crate::app::{self, AppState};
 use crate::export::{self, ExportStatus, Running};
 use crate::filters::{self, FilterEditor};
 use crate::i18n::{self, T, t};
+use crate::menu;
 use crate::page_table::{PageCells, PageTable};
 use crate::paging::Pager;
+use crate::settings::SettingsState;
 use crate::titlebar;
 use crate::windows::plan_open;
 
@@ -82,9 +84,7 @@ struct Viewer {
     file: Arc<ParquetFile>,
     path: PathBuf,
     name: SharedString,
-    subtitle: SharedString,
     schema: Vec<TypeNode>,
-    summary: SharedString,
     schema_open: bool,
     expanded: HashSet<String>,
     pager: Pager,
@@ -133,8 +133,11 @@ pub struct ParketWindow {
     /// The export of this window (one at a time), or its result.
     export: Option<ExportStatus>,
     _export_poll: Option<Task<()>>,
+    /// The language the window's prepared texts (table cells) are in.
+    lang: Lang,
     _watch: Task<()>,
     _appearance: Subscription,
+    _settings: Subscription,
 }
 
 type Opened = Result<(Arc<ParquetFile>, PageCells), ParketError>;
@@ -144,6 +147,10 @@ impl ParketWindow {
         app::sync_theme(window, cx);
         let appearance = cx.observe_window_appearance(window, |_, window, cx| {
             app::sync_theme(window, cx);
+        });
+        // Language or theme chosen in any window applies to all of them.
+        let settings = cx.observe_global_in::<SettingsState>(window, |this, window, cx| {
+            this.settings_changed(window, cx);
         });
         let focus = cx.focus_handle();
         focus.focus(window, cx);
@@ -171,13 +178,40 @@ impl ParketWindow {
             title: t(T::AppName).into(),
             export: None,
             _export_poll: None,
+            lang: i18n::lang(),
             _watch: watch,
             _appearance: appearance,
+            _settings: settings,
         };
         if let Some(path) = path {
             this.open_path(path, window, cx);
         }
+        // Dialogs need the window's Root, which exists after this returns.
+        cx.defer_in(window, |_, window, cx| menu::open_debug_window(window, cx));
         this
+    }
+
+    /// Re-applies the theme, and the language where texts were prepared in
+    /// the old one; everything else is formatted at render time.
+    fn settings_changed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        app::sync_theme(window, cx);
+        let lang = i18n::lang();
+        if self.lang != lang {
+            self.lang = lang;
+            if let Screen::Viewer(v) = &mut self.screen {
+                v.table.update(cx, |table, cx| {
+                    if let Some(data) = &mut table.delegate_mut().data {
+                        data.relabel();
+                    }
+                    table.refresh(cx);
+                    cx.notify();
+                });
+                if let Some(editor) = &mut v.editor {
+                    editor.relabel(window, cx);
+                }
+            }
+        }
+        cx.notify();
     }
 
     /// Empty and error screens can be replaced by a newly opened file.
@@ -285,23 +319,6 @@ impl ParketWindow {
         cx: &mut Context<Self>,
     ) -> Viewer {
         let info = file.info();
-        let lang = i18n::lang();
-        let folder = path
-            .parent()
-            .map(|p| p.display().to_string())
-            .unwrap_or_default();
-        let subtitle = format!("{folder} · {}", i18n::bytes(info.file_bytes, lang));
-        let summary = format!(
-            "{} {} · {} {}",
-            info.schema.len(),
-            t(T::Columns),
-            t(T::Compression),
-            if info.compression.is_empty() {
-                "—".to_string()
-            } else {
-                info.compression.join(", ").to_lowercase()
-            }
-        );
 
         let mut delegate = PageTable::new(&info.schema, info.num_rows);
         delegate.data = Some(cells);
@@ -334,9 +351,7 @@ impl ParketWindow {
         Viewer {
             pager: Pager::new(info.num_rows, MAX_PAGE_ROWS),
             name: file_name(&path).into(),
-            subtitle: subtitle.into(),
             schema: info.schema.clone(),
-            summary: summary.into(),
             schema_open: true,
             expanded: HashSet::new(),
             table,
@@ -1163,6 +1178,12 @@ impl ParketWindow {
         self.open_export_dialog(window, cx);
     }
 
+    fn on_shortcuts(&mut self, _: &ShowShortcuts, window: &mut Window, cx: &mut Context<Self>) {
+        if !window.has_active_dialog(cx) {
+            menu::open_shortcuts(window, cx);
+        }
+    }
+
     fn on_copy_value(&mut self, _: &CopyValue, window: &mut Window, cx: &mut Context<Self>) {
         self.copy_value(window, cx);
     }
@@ -1226,6 +1247,7 @@ impl Render for ParketWindow {
             .on_action(cx.listener(Self::on_close))
             .on_action(cx.listener(Self::on_add_filter))
             .on_action(cx.listener(Self::on_export))
+            .on_action(cx.listener(Self::on_shortcuts))
             .on_action(cx.listener(Self::on_copy_value))
             .on_action(cx.listener(Self::on_copy_row))
             .drag_over::<ExternalPaths>(|style, _, _, cx| {
@@ -1240,7 +1262,26 @@ impl Render for ParketWindow {
             .when(titlebar::is_client_decorated(window), |this| {
                 this.child(titlebar::render(self.title.clone(), window, cx))
             })
-            .child(div().flex_1().min_h_0().flex().flex_col().child(body))
+            .child(
+                div()
+                    .relative()
+                    .flex_1()
+                    .min_h_0()
+                    .flex()
+                    .flex_col()
+                    .child(body)
+                    // The viewer has the gear in its toolbar; empty and error
+                    // screens keep it in the corner.
+                    .when(self.is_free(), |d| {
+                        d.child(
+                            div()
+                                .absolute()
+                                .top_3()
+                                .right_4()
+                                .child(menu::settings_button("settings")),
+                        )
+                    }),
+            )
     }
 }
 
@@ -1416,7 +1457,14 @@ impl ParketWindow {
                             .truncate()
                             .text_xs()
                             .text_color(theme.muted_foreground)
-                            .child(v.subtitle.clone()),
+                            .child(format!(
+                                "{} · {}",
+                                v.path
+                                    .parent()
+                                    .map(|p| p.display().to_string())
+                                    .unwrap_or_default(),
+                                i18n::bytes(v.file.info().file_bytes, lang)
+                            )),
                     ),
             )
             .child(div().flex_1())
@@ -1426,6 +1474,7 @@ impl ParketWindow {
                     .label(t(T::OpenEllipsis))
                     .on_click(cx.listener(|this, _, window, cx| this.prompt_open(window, cx))),
             )
+            .child(menu::settings_button("settings"))
             .child(
                 Button::new("export")
                     .primary()
@@ -1553,11 +1602,9 @@ impl ParketWindow {
                                     .border_color(theme.border)
                                     .bg(theme.popover)
                                     .child(Spinner::new())
-                                    .child(div().text_sm().child(format!(
-                                        "{} {} {percent}%",
-                                        t(T::ApplyingFilter),
-                                        t(T::Scanned)
-                                    )))
+                                    .child(
+                                        div().text_sm().child(i18n::applying_filter(percent, lang)),
+                                    )
                                     .child(
                                         Button::new("cancel-scan")
                                             .small()
@@ -1720,7 +1767,11 @@ impl ParketWindow {
         let found = (!v.filters.is_empty()).then(|| {
             let text = match &v.scan {
                 Some(s) if s.progress.done => i18n::number(s.progress.found, lang),
-                Some(s) => format!("{} {}%", t(T::Counting), s.progress.percent()),
+                Some(s) => format!(
+                    "{} {}",
+                    t(T::Counting),
+                    i18n::percent(s.progress.percent(), lang)
+                ),
                 None => String::new(),
             };
             h_flex()
@@ -1880,15 +1931,16 @@ impl ParketWindow {
                                 div()
                                     .text_sm()
                                     .text_color(theme.muted_foreground)
-                                    .child(t(T::RowsWord)),
+                                    .child(i18n::rows_word(v.file.num_rows(), lang)),
                             ),
                     )
-                    .child(
-                        div()
-                            .text_xs()
-                            .text_color(theme.muted_foreground)
-                            .child(v.summary.clone()),
-                    ),
+                    .child(div().text_xs().text_color(theme.muted_foreground).child(
+                        i18n::file_summary(
+                            v.file.info().schema.len(),
+                            &v.file.info().compression,
+                            lang,
+                        ),
+                    )),
             )
             .child(v_flex().p_2().children(rows))
             .into_any_element()
@@ -2033,9 +2085,9 @@ fn render_error(
     );
     if let Some(size) = size {
         details.push_str(&format!(
-            "\n{}: {} байт",
+            "\n{}: {}",
             t(T::SizeLabel),
-            i18n::number(size, lang)
+            i18n::byte_count(size, lang)
         ));
     }
     let copy_details = details.clone();
@@ -2167,6 +2219,7 @@ mod tests {
             gpui_kit::init(cx);
             crate::actions::bind_keys(cx);
             AppState::init_in_memory(cx);
+            SettingsState::init_in_memory(Default::default(), cx);
         });
     }
 
@@ -2197,6 +2250,160 @@ mod tests {
             Screen::Viewer(v) => v.pager,
             _ => panic!("not in viewer"),
         })
+    }
+
+    #[gpui_kit::test]
+    fn settings_menu_switches_language_and_theme(cx: &mut TestAppContext) {
+        use crate::settings::{Settings, ThemeChoice};
+        setup(cx);
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("config").join("settings.json");
+        cx.update(|cx| SettingsState::init_at(file.clone(), cx));
+        let path = write_file(dir.path(), 10);
+        let (first, _) = open(cx, path.clone());
+        let (second, cx) = open(cx, path);
+        cx.run_until_parked();
+        let langs = |cx: &mut VisualTestContext| {
+            (
+                first.read_with(cx, |this, _| this.lang),
+                second.read_with(cx, |this, _| this.lang),
+            )
+        };
+        assert_eq!(langs(cx), (Lang::Ru, Lang::Ru));
+
+        // The gear opens the menu; "English" switches every window at once.
+        click(cx, "settings");
+        assert!(cx.debug_bounds("settings-lang-1").is_some(), "menu open");
+        click(cx, "settings-lang-1");
+        assert_eq!(i18n::lang(), Lang::En);
+        assert_eq!(langs(cx), (Lang::En, Lang::En));
+        assert_eq!(t(T::Null), "null");
+        assert_eq!(
+            Settings::load(&file),
+            Settings {
+                lang: Lang::En,
+                theme: ThemeChoice::System
+            }
+        );
+
+        // Theme: dark, then light, in all windows (the theme is global).
+        click(cx, "settings-theme-2");
+        assert!(cx.update(|_, cx| cx.theme().mode.is_dark()));
+        click(cx, "settings-theme-1");
+        assert!(!cx.update(|_, cx| cx.theme().mode.is_dark()));
+        assert_eq!(Settings::load(&file).theme, ThemeChoice::Light);
+
+        // Esc closes the menu.
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("settings-lang-1").is_none(), "menu closed");
+
+        // Back to Russian from code, as another window would do it.
+        cx.update(|_, cx| SettingsState::set_lang(Lang::Ru, cx));
+        cx.run_until_parked();
+        assert_eq!(langs(cx), (Lang::Ru, Lang::Ru));
+        assert_eq!(t(T::Null), "пусто");
+    }
+
+    #[gpui_kit::test]
+    fn shortcuts_and_about_windows(cx: &mut TestAppContext) {
+        setup(cx);
+        let dir = tempfile::tempdir().unwrap();
+        let path = write_file(dir.path(), 10);
+        let (_view, cx) = open(cx, path);
+        cx.run_until_parked();
+
+        // Ctrl+/ opens the shortcuts window, Esc closes it.
+        cx.simulate_keystrokes("ctrl-/");
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("shortcuts").is_some(), "shortcuts shown");
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("shortcuts").is_none(), "shortcuts closed");
+
+        // From the menu: shortcuts, then About; the menu closes behind them.
+        click(cx, "settings");
+        click(cx, "settings-shortcuts");
+        assert!(cx.debug_bounds("shortcuts").is_some());
+        assert!(cx.debug_bounds("settings-lang-1").is_none());
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+        click(cx, "settings");
+        click(cx, "settings-about");
+        assert!(cx.debug_bounds("about").is_some(), "about shown");
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("about").is_none(), "about closed");
+    }
+
+    /// Every key of the shortcuts window, pressed as a key (not dispatched).
+    #[gpui_kit::test]
+    fn every_shortcut_works(cx: &mut TestAppContext) {
+        setup(cx);
+        let dir = tempfile::tempdir().unwrap();
+        let path = write_file(dir.path(), 2_500);
+        let (view, cx) = open(cx, path);
+        cx.run_until_parked();
+        let keys = |cx: &mut VisualTestContext, keys: &str| {
+            cx.simulate_keystrokes(keys);
+            cx.run_until_parked();
+        };
+        let page = |cx: &mut VisualTestContext| pager(&view, cx).current;
+
+        keys(cx, "alt-right");
+        assert_eq!(page(cx), 1);
+        keys(cx, "alt-end");
+        assert_eq!(page(cx), 2);
+        keys(cx, "alt-left");
+        assert_eq!(page(cx), 1);
+        keys(cx, "alt-home");
+        assert_eq!(page(cx), 0);
+
+        keys(cx, "ctrl-b");
+        assert!(!viewer(&view, cx, |v, _| v.schema_open));
+        keys(cx, "ctrl-b");
+        assert!(viewer(&view, cx, |v, _| v.schema_open));
+
+        keys(cx, "ctrl-g");
+        let input = viewer(&view, cx, |v, _| v.page_input.clone());
+        assert!(cx.update(|window, cx| input.read(cx).focus_handle(cx).is_focused(window)));
+        keys(cx, "backspace 3 enter");
+        assert_eq!(page(cx), 2);
+
+        // Ctrl+F opens the filter row, Esc closes it.
+        keys(cx, "ctrl-f");
+        assert!(viewer(&view, cx, |v, _| v.editor.is_some()));
+        keys(cx, "escape");
+        assert!(viewer(&view, cx, |v, _| v.editor.is_none()));
+
+        // Ctrl+E opens the export dialog, Esc closes it.
+        keys(cx, "ctrl-e");
+        assert!(cx.update(|window, cx| window.has_active_dialog(cx)));
+        keys(cx, "escape");
+        assert!(!cx.update(|window, cx| window.has_active_dialog(cx)));
+
+        // Ctrl+C in the table copies the selected cell.
+        let table = viewer(&view, cx, |v, _| v.table.clone());
+        cx.update(|window, cx| {
+            table.update(cx, |t, cx| t.set_selected_cell(1, 2, cx));
+            table.read(cx).focus_handle(cx).focus(window, cx);
+        });
+        keys(cx, "ctrl-c");
+        assert_eq!(
+            cx.read_from_clipboard().and_then(|c| c.text()).as_deref(),
+            Some("имя 2001")
+        );
+
+        // Ctrl+O asks for a file.
+        keys(cx, "ctrl-o");
+        assert!(cx.did_prompt_for_paths());
+        cx.simulate_path_prompt_response(|_| None);
+        cx.run_until_parked();
+
+        // Ctrl+W closes the window.
+        let handle = cx.window_handle();
+        keys(cx, "ctrl-w");
+        assert!(!cx.windows().contains(&handle));
     }
 
     #[gpui_kit::test]

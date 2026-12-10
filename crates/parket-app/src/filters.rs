@@ -206,6 +206,21 @@ impl FilterEditor {
         self.error.is_none() && (!typed_empty || (text && c.op != Op::Contains))
     }
 
+    /// After a language switch: the same choices, in the new language.
+    pub fn relabel(&mut self, window: &mut Window, cx: &mut App) {
+        let column = self.selected_column(cx);
+        let op = self.op.read(cx).selected_index(cx);
+        let choices = op_choices(&self.schema, column, i18n::lang());
+        self.op.update(cx, |state, cx| {
+            state.set_items(choices, window, cx);
+            state.set_selected_index(op, window, cx);
+        });
+        let hint = placeholder(category(&self.schema, column));
+        self.value
+            .update(cx, |input, cx| input.set_placeholder(hint, window, cx));
+        self.validate(cx);
+    }
+
     /// After a new column: offer its operators and the matching hint.
     pub fn column_changed(&mut self, window: &mut Window, cx: &mut App) {
         let column = self.selected_column(cx);

@@ -34,21 +34,31 @@ pub struct PageCells {
 
 impl PageCells {
     pub fn prepare(page: Page) -> Self {
+        let page = Arc::new(page);
+        Self {
+            cells: Self::texts(&page),
+            page,
+        }
+    }
+
+    /// Re-formats the cells in the current language (sizes of binary
+    /// values are written in words).
+    pub fn relabel(&mut self) {
+        self.cells = Self::texts(&self.page);
+    }
+
+    fn texts(page: &Page) -> Vec<Vec<Option<SharedString>>> {
         let opts = FormatOptions {
             lang: i18n::lang(),
             ..FormatOptions::default()
         };
-        let cells = (0..page.num_rows())
+        (0..page.num_rows())
             .map(|row| {
                 (0..page.num_columns())
                     .map(|col| page.cell(row, col, &opts).map(|v| display_text(&v)))
                     .collect()
             })
-            .collect();
-        Self {
-            page: Arc::new(page),
-            cells,
-        }
+            .collect()
     }
 }
 

@@ -18,6 +18,7 @@ actions!(
         AddFilter,
         CancelFilterEditor,
         ExportFile,
+        ShowShortcuts,
     ]
 );
 
@@ -33,6 +34,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-w", CloseWindow, None),
         KeyBinding::new("ctrl-f", AddFilter, None),
         KeyBinding::new("ctrl-e", ExportFile, None),
+        KeyBinding::new("ctrl-/", ShowShortcuts, None),
         KeyBinding::new("escape", CancelFilterEditor, Some("FilterEditor")),
         // Only inside the table, so that Ctrl+C in text fields keeps copying text.
         KeyBinding::new("ctrl-c", CopyValue, Some("DataTable")),

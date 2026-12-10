@@ -9,7 +9,9 @@ use gpui_kit::{
     WindowBounds, WindowOptions, px, rgb, size,
 };
 
+use crate::menu;
 use crate::recent::{self, RecentFiles};
+use crate::settings::{SettingsState, ThemeChoice};
 use crate::titlebar;
 use crate::view::ParketWindow;
 
@@ -83,7 +85,9 @@ pub fn open_window(path: Option<PathBuf>, cx: &mut App) {
                 ..TitleBar::title_bar_options()
             }),
             window_decorations: Some(titlebar::requested()),
+            // Wayland takes the icon from parket.desktop by this id; X11 from `icon`.
             app_id: Some("parket".into()),
+            icon: menu::window_icon(),
             window_min_size: Some(size(px(640.), px(420.))),
             ..TitleBar::window_options()
         },
@@ -93,13 +97,15 @@ pub fn open_window(path: Option<PathBuf>, cx: &mut App) {
     .detach_and_log_err(cx);
 }
 
-/// Follows the system light/dark preference (or `PARKET_THEME=light|dark`)
-/// and applies the blue accent of the design.
+/// Applies the theme chosen in the settings (light, dark, or the system's
+/// preference) and the blue accent of the design.
 pub fn sync_theme(window: &mut Window, cx: &mut App) {
-    match std::env::var("PARKET_THEME").ok().as_deref() {
-        Some("light") => Theme::change(gpui_kit::component::ThemeMode::Light, Some(window), cx),
-        Some("dark") => Theme::change(gpui_kit::component::ThemeMode::Dark, Some(window), cx),
-        _ => Theme::sync_system_appearance(Some(window), cx),
+    match SettingsState::get(cx).theme {
+        ThemeChoice::Light => {
+            Theme::change(gpui_kit::component::ThemeMode::Light, Some(window), cx)
+        }
+        ThemeChoice::Dark => Theme::change(gpui_kit::component::ThemeMode::Dark, Some(window), cx),
+        ThemeChoice::System => Theme::sync_system_appearance(Some(window), cx),
     }
     Theme::update(cx, |theme| {
         let dark = theme.mode.is_dark();

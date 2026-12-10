@@ -59,7 +59,7 @@ impl TypeCategory {
             Float => lang.pick("Дробное", "Floating point"),
             Decimal => lang.pick("Десятичное", "Decimal"),
             Text => lang.pick("Текст", "Text"),
-            Boolean => lang.pick("Да/нет", "Yes/No"),
+            Boolean => lang.pick("Да/нет", "Boolean"),
             Date => lang.pick("Дата", "Date"),
             Time => lang.pick("Время", "Time"),
             Timestamp => lang.pick("Дата и время", "Date & time"),
@@ -267,7 +267,7 @@ mod tests {
         assert_eq!(label(DataType::Utf8, Lang::Ru), "Текст");
         assert_eq!(label(DataType::Boolean, Lang::Ru), "Да/нет");
         assert_eq!(label(DataType::Binary, Lang::Ru), "Двоичные данные");
-        assert_eq!(label(DataType::Boolean, Lang::En), "Yes/No");
+        assert_eq!(label(DataType::Boolean, Lang::En), "Boolean");
     }
 
     #[test]

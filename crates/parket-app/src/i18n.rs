@@ -1,25 +1,60 @@
 //! All interface texts in one place, keyed, with Russian and English.
 //!
-//! The language is fixed to Russian for now; switching comes with settings.
-
-use std::sync::atomic::{AtomicBool, Ordering};
+//! The language is chosen in the settings menu and switches at once.
 
 use parket_core::{ErrorKind, Lang};
 
-static ENGLISH: AtomicBool = AtomicBool::new(false);
+#[cfg(not(test))]
+mod current {
+    use std::sync::atomic::{AtomicBool, Ordering};
 
-/// Current interface language.
-pub fn lang() -> Lang {
-    if ENGLISH.load(Ordering::Relaxed) {
-        Lang::En
-    } else {
-        Lang::Ru
+    use parket_core::Lang;
+
+    static ENGLISH: AtomicBool = AtomicBool::new(false);
+
+    pub fn get() -> Lang {
+        if ENGLISH.load(Ordering::Relaxed) {
+            Lang::En
+        } else {
+            Lang::Ru
+        }
+    }
+
+    pub fn set(lang: Lang) {
+        ENGLISH.store(lang == Lang::En, Ordering::Relaxed);
     }
 }
 
-#[allow(dead_code)] // Used by the settings stage.
+/// In tests every test thread has its own language, so that tests that
+/// switch to English do not disturb the others running in parallel (GPUI
+/// tests run their "background" tasks on the test thread too).
+#[cfg(test)]
+mod current {
+    use std::cell::Cell;
+
+    use parket_core::Lang;
+
+    thread_local! {
+        static LANG: Cell<Lang> = const { Cell::new(Lang::Ru) };
+    }
+
+    pub fn get() -> Lang {
+        LANG.with(Cell::get)
+    }
+
+    pub fn set(lang: Lang) {
+        LANG.with(|l| l.set(lang));
+    }
+}
+
+/// Current interface language.
+pub fn lang() -> Lang {
+    current::get()
+}
+
+/// Switches the language; windows re-render through the settings global.
 pub fn set_lang(lang: Lang) {
-    ENGLISH.store(lang == Lang::En, Ordering::Relaxed);
+    current::set(lang);
 }
 
 macro_rules! texts {
@@ -45,9 +80,9 @@ texts! {
     AppName => "Parket", "Parket";
     DropTitle => "Перетащите файл .parquet сюда", "Drop a .parquet file here";
     DropHint => "Файлы любого размера, в память целиком не загружаются",
-        "Files of any size, never loaded into memory whole";
+        "Files of any size, never loaded into memory all at once";
     OpenFile => "Открыть файл", "Open file";
-    OrCtrlO => "или Ctrl+O", "or Ctrl+O";
+    OrCtrlO => "или Ctrl+O", "or press Ctrl+O";
     RecentFiles => "Недавние файлы", "Recent files";
     OpenDialogPrompt => "Открыть Parquet-файл", "Open a Parquet file";
     Opening => "Открываем файл…", "Opening the file…";
@@ -62,36 +97,35 @@ texts! {
         "The whole file is exported; filters are not applied";
     Format => "Формат", "Format";
     CsvDescription => "Таблица с разделителем «;» в UTF-8. Открывается в Excel, LibreOffice и любой программе. Самый быстрый.",
-        "A “;”-separated table in UTF-8. Opens in Excel, LibreOffice and anything else. The fastest.";
+        "Semicolon-separated text in UTF-8. Opens in Excel, LibreOffice and almost anything else. The fastest.";
     XlsxDescription => "Книга Excel: настоящие числа и даты, по 1\u{a0}000\u{a0}000 строк на лист. Самый медленный.",
-        "An Excel workbook: real numbers and dates, 1,000,000 rows per sheet. The slowest.";
+        "An Excel workbook with real numbers and dates, 1,000,000 rows per sheet. The slowest.";
     JsonDescription => "Массив объектов в UTF-8, для программ и скриптов.",
         "An array of objects in UTF-8, for programs and scripts.";
     SaveTo => "Сохранить в", "Save to";
     ChangePath => "Изменить…", "Change…";
-    FileExists => "Такой файл уже есть, он будет заменён", "This file exists and will be replaced";
+    FileExists => "Такой файл уже есть, он будет заменён",
+        "A file with this name exists and will be replaced";
     DoExport => "Экспортировать", "Export";
-    ExportTo => "Экспорт в", "Export to";
+    ExportTo => "Экспорт в", "Exporting to";
     Packing => "упаковываем файл…", "packing the file…";
     Saving => "сохраняем файл…", "saving the file…";
     CancelExport => "Отменить", "Cancel";
     Done => "Готово", "Done";
-    SavedTo => "Сохранено:", "Saved:";
+    SavedTo => "Сохранено:", "Saved to";
     ShowInFolder => "Показать в папке", "Show in folder";
     ExportFailed => "Не удалось экспортировать", "Export failed";
     Dismiss => "Скрыть", "Dismiss";
     CloseDuringExport => "Экспорт ещё идёт. Остановить и закрыть?",
-        "An export is still running. Stop it and close?";
-    CloseDuringExportHint => "Недописанный файл будет удалён.", "The unfinished file will be deleted.";
+        "An export is still running. Stop it and close the window?";
+    CloseDuringExportHint => "Недописанный файл будет удалён.",
+        "The unfinished file will be deleted.";
     KeepExporting => "Продолжить экспорт", "Keep exporting";
     StopAndClose => "Остановить и закрыть", "Stop and close";
     ToggleSchema => "Показать или скрыть схему (Ctrl+B)", "Show or hide the schema (Ctrl+B)";
     Schema => "Схема", "Schema";
-    RowsWord => "строк", "rows";
-    Columns => "колонок", "columns";
-    Compression => "сжатие", "compression";
     RowNumber => "№", "#";
-    Null => "пусто", "empty";
+    Null => "пусто", "null";
     NoRows => "В файле нет строк", "The file has no rows";
     Rows => "Строки", "Rows";
     Of => "из", "of";
@@ -101,12 +135,12 @@ texts! {
     NextPage => "Следующая страница (Alt+→)", "Next page (Alt+→)";
     LastPage => "Последняя страница (Alt+End)", "Last page (Alt+End)";
     CopyValue => "Копировать значение", "Copy value";
-    CopyRowJson => "Копировать строку (JSON)", "Copy row (JSON)";
+    CopyRowJson => "Копировать строку (JSON)", "Copy row as JSON";
     Copy => "Копировать", "Copy";
     Copied => "Скопировано", "Copied";
     Close => "Закрыть", "Close";
     ValueTruncated => "Показано начало значения: оно слишком длинное. «Копировать» берёт его целиком.",
-        "Only the start of this long value is shown. “Copy” takes all of it.";
+        "This value is too long, so only its beginning is shown. “Copy” copies all of it.";
     ErrorTitle => "Не удалось открыть файл", "Could not open the file";
     OpenAnother => "Открыть другой файл", "Open another file";
     Details => "Подробнее", "Details";
@@ -114,7 +148,7 @@ texts! {
     CopyDetails => "Скопировать детали", "Copy details";
     PathLabel => "Путь", "Path";
     SizeLabel => "Размер", "Size";
-    FileChanged => "Файл изменился на диске", "The file changed on disk";
+    FileChanged => "Файл изменился на диске", "The file has changed on disk";
     FileDeleted => "Файл удалён или перемещён", "The file was deleted or moved";
     Reopen => "Открыть заново", "Reopen";
     PageReadError => "Не удалось прочитать страницу", "Could not read the page";
@@ -126,20 +160,41 @@ texts! {
     Cancel => "Отмена", "Cancel";
     Found => "Найдено:", "Found:";
     Counting => "считаем…", "counting…";
-    Reset => "Сбросить", "Reset";
-    ResetFilters => "Сбросить фильтры", "Reset filters";
-    RemoveFilter => "Убрать фильтр", "Remove the filter";
-    ApplyingFilter => "Применяем фильтр…", "Applying the filter…";
-    Scanned => "просмотрено", "scanned";
+    Reset => "Сбросить", "Clear";
+    ResetFilters => "Сбросить фильтры", "Clear filters";
+    RemoveFilter => "Убрать фильтр", "Remove filter";
     CancelScan => "Отменить", "Cancel";
-    NothingFound => "Ничего не найдено", "Nothing found";
+    NothingFound => "Ничего не найдено", "No matching rows";
     FilterFailed => "Не удалось применить фильтр", "Could not apply the filter";
     HintText => "текст", "text";
-    SearchColumn => "Найти колонку", "Find a column";
+    SearchColumn => "Найти колонку", "Search columns";
     HintNumber => "число", "number";
     HintDate => "ГГГГ-ММ-ДД", "YYYY-MM-DD";
     HintDateTime => "ГГГГ-ММ-ДД ЧЧ:ММ:СС", "YYYY-MM-DD HH:MM:SS";
     HintTime => "ЧЧ:ММ:СС", "HH:MM:SS";
+    Settings => "Настройки", "Settings";
+    Language => "Язык", "Language";
+    Theme => "Тема", "Theme";
+    ThemeSystem => "Системная", "System";
+    ThemeLight => "Светлая", "Light";
+    ThemeDark => "Тёмная", "Dark";
+    Shortcuts => "Горячие клавиши", "Keyboard shortcuts";
+    About => "О программе", "About Parket";
+    AboutDescription => "Просмотр и экспорт Parquet-файлов любого размера. Файл читается постранично и целиком в память не загружается.",
+        "View and export Parquet files of any size. Files are read page by page and never loaded into memory all at once.";
+    Version => "Версия", "Version";
+    BuiltWith => "Сделано на открытых библиотеках", "Built with open-source libraries";
+    ScOpen => "Открыть файл", "Open a file";
+    ScExport => "Экспорт", "Export";
+    ScAddFilter => "Добавить фильтр", "Add a filter";
+    ScGoToPage => "Перейти на страницу", "Go to page";
+    ScPrevNext => "Предыдущая / следующая страница", "Previous / next page";
+    ScFirstLast => "Первая / последняя страница", "First / last page";
+    ScCopyCell => "Копировать значение ячейки", "Copy the cell value";
+    ScToggleSchema => "Показать или скрыть схему", "Show or hide the schema";
+    ScShortcuts => "Горячие клавиши", "Keyboard shortcuts";
+    ScCloseWindow => "Закрыть окно", "Close the window";
+    ScCloseDialog => "Закрыть диалог или меню", "Close a dialog or menu";
 }
 
 /// Shortcut for the current language.
@@ -301,6 +356,61 @@ pub fn export_error(error: &parket_core::ExportError, lang: Lang) -> String {
         None => String::new(),
     };
     format!("{}: {message}", T::ExportFailed.get(lang))
+}
+
+/// Word after the big row count in the schema panel.
+pub fn rows_word(n: u64, lang: Lang) -> &'static str {
+    match lang {
+        Lang::Ru => plural(n, "строка", "строки", "строк"),
+        Lang::En if n == 1 => "row",
+        Lang::En => "rows",
+    }
+}
+
+/// "8 колонок · сжатие zstd" / "8 columns · zstd compression".
+pub fn file_summary<S: AsRef<str>>(columns: usize, compression: &[S], lang: Lang) -> String {
+    let n = columns as u64;
+    let codecs = if compression.is_empty() {
+        lang.pick("без сжатия", "no compression").to_string()
+    } else {
+        let list = compression
+            .iter()
+            .map(|c| c.as_ref().to_lowercase())
+            .collect::<Vec<_>>()
+            .join(", ");
+        match lang {
+            Lang::Ru => format!("сжатие {list}"),
+            Lang::En => format!("{list} compression"),
+        }
+    };
+    match lang {
+        Lang::Ru => format!(
+            "{n} {} · {codecs}",
+            plural(n, "колонка", "колонки", "колонок")
+        ),
+        Lang::En => format!(
+            "{n} {} · {codecs}",
+            if n == 1 { "column" } else { "columns" }
+        ),
+    }
+}
+
+/// "Применяем фильтр… просмотрено 37 %" / "Applying the filter… 37% scanned".
+pub fn applying_filter(percent_done: u32, lang: Lang) -> String {
+    let p = percent(percent_done, lang);
+    match lang {
+        Lang::Ru => format!("Применяем фильтр… просмотрено {p}"),
+        Lang::En => format!("Applying the filter… {p} scanned"),
+    }
+}
+
+/// "12 345 байт" / "12,345 bytes".
+pub fn byte_count(n: u64, lang: Lang) -> String {
+    let num = number(n, lang);
+    match lang {
+        Lang::Ru => format!("{num} {}", plural(n, "байт", "байта", "байт")),
+        Lang::En => format!("{num} {}", if n == 1 { "byte" } else { "bytes" }),
+    }
 }
 
 const MONTHS_RU: [&str; 12] = [

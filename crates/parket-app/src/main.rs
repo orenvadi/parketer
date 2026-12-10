@@ -5,9 +5,11 @@ mod app;
 mod export;
 mod filters;
 mod i18n;
+mod menu;
 mod page_table;
 mod paging;
 mod recent;
+mod settings;
 mod titlebar;
 mod view;
 mod windows;
@@ -27,6 +29,7 @@ fn main() {
         .run(move |cx| {
             gpui_kit::init(cx);
             actions::bind_keys(cx);
+            settings::SettingsState::init(cx);
             app::AppState::init(cx);
 
             if paths.is_empty() {

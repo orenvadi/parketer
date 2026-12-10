@@ -5,6 +5,7 @@ members = [
     "crates/parket-app",
     "tools/gen-testdata",
     "tools/parket-inspect",
+    "tools/gen-icon",
 ]
 
 [workspace.package]

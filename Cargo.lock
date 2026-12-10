@@ -2445,6 +2445,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "gen-icon"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "resvg",
+]
+
+[[package]]
 name = "gen-testdata"
 version = "0.1.0"
 dependencies = [
@@ -5634,6 +5642,7 @@ dependencies = [
  "arrow",
  "chrono",
  "gpui-kit",
+ "image",
  "parket-core",
  "parquet",
  "serde",
