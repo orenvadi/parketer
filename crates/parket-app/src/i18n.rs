@@ -90,6 +90,28 @@ texts! {
     PageReadError => "Не удалось прочитать страницу", "Could not read the page";
     Today => "сегодня", "today";
     Yesterday => "вчера", "yesterday";
+    AddFilter => "Добавить фильтр", "Add filter";
+    AddFilterTip => "Добавить фильтр (Ctrl+F)", "Add a filter (Ctrl+F)";
+    Apply => "Применить", "Apply";
+    Cancel => "Отмена", "Cancel";
+    Found => "Найдено:", "Found:";
+    Counting => "считаем…", "counting…";
+    Reset => "Сбросить", "Reset";
+    ResetFilters => "Сбросить фильтры", "Reset filters";
+    RemoveFilter => "Убрать фильтр", "Remove the filter";
+    ApplyingFilter => "Применяем фильтр…", "Applying the filter…";
+    Scanned => "просмотрено", "scanned";
+    CancelScan => "Отменить", "Cancel";
+    NothingFound => "Ничего не найдено", "Nothing found";
+    FilterFailed => "Не удалось применить фильтр", "Could not apply the filter";
+    Yes => "да", "yes";
+    No => "нет", "no";
+    HintText => "текст", "text";
+    SearchColumn => "Найти колонку", "Find a column";
+    HintNumber => "число", "number";
+    HintDate => "ГГГГ-ММ-ДД", "YYYY-MM-DD";
+    HintDateTime => "ГГГГ-ММ-ДД ЧЧ:ММ:СС", "YYYY-MM-DD HH:MM:SS";
+    HintTime => "ЧЧ:ММ:СС", "HH:MM:SS";
 }
 
 /// Shortcut for the current language.

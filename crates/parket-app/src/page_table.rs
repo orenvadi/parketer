@@ -68,10 +68,19 @@ fn display_text(value: &str) -> SharedString {
 pub struct PageTable {
     pub columns: Vec<ColumnMeta>,
     pub data: Option<PageCells>,
+    /// Width of the "№" column, enough for the largest row number.
+    row_number_width: f32,
+}
+
+/// Width of the "№" column for files of `rows` rows (digits grouped by 3).
+fn row_number_width(rows: u64) -> f32 {
+    let digits = rows.max(1).to_string().len();
+    let chars = digits + (digits - 1) / 3;
+    (chars as f32 * 9.5 + 36.0).max(64.0)
 }
 
 impl PageTable {
-    pub fn new(schema: &[TypeNode]) -> Self {
+    pub fn new(schema: &[TypeNode], rows: u64) -> Self {
         let columns = schema
             .iter()
             .map(|node| ColumnMeta {
@@ -83,11 +92,19 @@ impl PageTable {
         Self {
             columns,
             data: None,
+            row_number_width: row_number_width(rows),
         }
     }
 
-    fn offset(&self) -> u64 {
-        self.data.as_ref().map_or(0, |d| d.page.offset)
+    /// Row number in the file (0-based) of a table row.
+    fn row_number(&self, row: usize) -> u64 {
+        self.data.as_ref().map_or(row as u64, |d| {
+            if row < d.page.num_rows() {
+                d.page.row_number(row)
+            } else {
+                d.page.offset + row as u64
+            }
+        })
     }
 
     /// Full value of a table cell (table column 0 is the row number).
@@ -97,7 +114,7 @@ impl PageTable {
             return None;
         }
         if col == 0 {
-            return Some((data.page.offset + row as u64 + 1).to_string());
+            return Some((data.page.row_number(row) + 1).to_string());
         }
         let opts = FormatOptions {
             lang: i18n::lang(),
@@ -145,7 +162,7 @@ impl TableDelegate for PageTable {
     fn column(&self, col_ix: usize, _: &App) -> Column {
         if col_ix == 0 {
             return Column::new("__row", t_row_number())
-                .width(px(84.))
+                .width(px(self.row_number_width))
                 .text_right()
                 .fixed_left()
                 .resizable(false);
@@ -204,7 +221,7 @@ impl TableDelegate for PageTable {
     ) -> impl IntoElement {
         let theme = cx.theme();
         if col_ix == 0 {
-            let n = self.offset() + row_ix as u64 + 1;
+            let n = self.row_number(row_ix) + 1;
             return div()
                 .w_full()
                 .truncate()

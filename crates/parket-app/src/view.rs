@@ -11,16 +11,21 @@ use gpui_kit::component::{
     button::{Button, ButtonVariants as _},
     h_flex,
     input::{Input, InputEvent, InputState},
+    select::Select,
     spinner::Spinner,
     table::{DataTable, TableEvent, TableState},
     v_flex,
 };
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use parket_core::{ErrorKind, MAX_PAGE_ROWS, ParketError, ParquetFile, TypeNode};
+use parket_core::{
+    Condition, ErrorKind, Filter, FilterScan, MAX_PAGE_ROWS, ParketError, ParquetFile,
+    ScanProgress, TypeNode,
+};
 
 use crate::actions::*;
 use crate::app::{self, AppState};
+use crate::filters::{self, FilterEditor};
 use crate::i18n::{self, T, t};
 use crate::page_table::{PageCells, PageTable};
 use crate::paging::Pager;
@@ -33,6 +38,8 @@ const SLOW: Duration = Duration::from_millis(300);
 const WATCH_EVERY: Duration = Duration::from_secs(2);
 /// The value card shows at most this many characters.
 const CARD_CHARS: usize = 100_000;
+/// How often a running filter reports progress.
+const POLL_EVERY: Duration = Duration::from_millis(80);
 
 enum Screen {
     Empty,
@@ -89,7 +96,30 @@ struct Viewer {
     page_error: Option<String>,
     stamp: Option<Stamp>,
     change: Option<DiskChange>,
+    /// Applied filters (joined with AND).
+    filters: Vec<Condition>,
+    /// The "column · condition · value" row, while open.
+    editor: Option<FilterEditor>,
+    /// The scan behind `filters`; `None` without filters.
+    scan: Option<ActiveScan>,
+    /// What was on screen before the scan that is starting; restored if
+    /// it is cancelled before its first page.
+    saved: Option<Saved>,
+    _poll: Option<Task<()>>,
     _subscriptions: Vec<Subscription>,
+}
+
+struct ActiveScan {
+    scan: FilterScan,
+    progress: ScanProgress,
+    /// Its first page is in the table.
+    shown: bool,
+}
+
+struct Saved {
+    filters: Vec<Condition>,
+    scan: Option<ActiveScan>,
+    pager: Pager,
 }
 
 pub struct ParketWindow {
@@ -212,6 +242,8 @@ impl ParketWindow {
                 AppState::touch_recent(&path, file.info().file_bytes, cx);
                 let viewer = self.build_viewer(path, file, cells, window, cx);
                 self.screen = Screen::Viewer(Box::new(viewer));
+                #[cfg(debug_assertions)]
+                self.debug_filters(window, cx);
             }
             Err(error) => {
                 if error.kind == ErrorKind::NotFound {
@@ -255,7 +287,7 @@ impl ParketWindow {
             }
         );
 
-        let mut delegate = PageTable::new(&info.schema);
+        let mut delegate = PageTable::new(&info.schema, info.num_rows);
         delegate.data = Some(cells);
         let table = cx.new(|cx| {
             TableState::new(delegate, window, cx)
@@ -299,6 +331,11 @@ impl ParketWindow {
             page_error: None,
             stamp: Stamp::of(&path),
             change: None,
+            filters: Vec::new(),
+            editor: None,
+            scan: None,
+            saved: None,
+            _poll: None,
             file,
             path,
             _subscriptions: subscriptions,
@@ -330,6 +367,12 @@ impl ParketWindow {
     // ----- pages ---------------------------------------------------------
 
     fn go_to_page(&mut self, page: u64, window: &mut Window, cx: &mut Context<Self>) {
+        self.load_page(page, false, window, cx);
+    }
+
+    /// Loads page `page` of the file, or of the filter result when filters
+    /// are applied; `force` reloads even the page already shown.
+    fn load_page(&mut self, page: u64, force: bool, window: &mut Window, cx: &mut Context<Self>) {
         let Screen::Viewer(viewer) = &mut self.screen else {
             return;
         };
@@ -337,7 +380,8 @@ impl ParketWindow {
         viewer.page_input.update(cx, |input, cx| {
             input.set_value((page + 1).to_string(), window, cx)
         });
-        if page == viewer.pager.current && !viewer.loading && viewer.page_error.is_none() {
+        if !force && page == viewer.pager.current && !viewer.loading && viewer.page_error.is_none()
+        {
             return;
         }
         viewer.request += 1;
@@ -347,9 +391,15 @@ impl ParketWindow {
         cx.notify();
 
         let file = viewer.file.clone();
+        let scan = viewer.scan.as_ref().map(|s| s.scan.clone());
         let task = cx.background_executor().spawn(async move {
-            file.read_page_number(page, MAX_PAGE_ROWS)
-                .map(PageCells::prepare)
+            match scan {
+                Some(scan) => scan.read_page(page, MAX_PAGE_ROWS).and_then(|p| {
+                    p.ok_or_else(|| ParketError::new(ErrorKind::Io, "rows are still being counted"))
+                }),
+                None => file.read_page_number(page, MAX_PAGE_ROWS),
+            }
+            .map(PageCells::prepare)
         });
 
         cx.spawn(async move |this, cx| {
@@ -425,6 +475,275 @@ impl ParketWindow {
         if let Screen::Viewer(v) = &self.screen {
             let target = f(&v.pager);
             self.go_to_page(target, window, cx);
+        }
+    }
+
+    // ----- filters -------------------------------------------------------
+
+    fn open_filter_editor(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Screen::Viewer(v) = &self.screen else {
+            return;
+        };
+        if let Some(editor) = &v.editor {
+            let value = editor.value.clone();
+            value.update(cx, |input, cx| input.focus(window, cx));
+            return;
+        }
+        let schema = v.file.schema().clone();
+        if schema.fields().is_empty() {
+            return;
+        }
+        let mut editor = FilterEditor::new(schema, window, cx);
+        editor.validate(cx);
+        editor.value.update(cx, |input, cx| input.focus(window, cx));
+        if let Screen::Viewer(v) = &mut self.screen {
+            v.editor = Some(editor);
+        }
+        cx.notify();
+    }
+
+    fn close_filter_editor(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Screen::Viewer(v) = &mut self.screen
+            && v.editor.take().is_some()
+        {
+            self.focus.focus(window, cx);
+            cx.notify();
+        }
+    }
+
+    pub(crate) fn filter_column_changed(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Screen::Viewer(v) = &mut self.screen
+            && let Some(editor) = &mut v.editor
+        {
+            editor.column_changed(window, cx);
+            cx.notify();
+        }
+    }
+
+    pub(crate) fn filter_editor_changed(&mut self, cx: &mut Context<Self>) {
+        if let Screen::Viewer(v) = &mut self.screen
+            && let Some(editor) = &mut v.editor
+        {
+            editor.validate(cx);
+            cx.notify();
+        }
+    }
+
+    pub(crate) fn apply_filter_editor(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Screen::Viewer(v) = &mut self.screen else {
+            return;
+        };
+        let Some(editor) = &mut v.editor else {
+            return;
+        };
+        if !editor.validate(cx) {
+            cx.notify();
+            return;
+        }
+        let condition = editor.condition(cx);
+        let mut list = v.filters.clone();
+        if !list.contains(&condition) {
+            list.push(condition);
+        }
+        v.editor = None;
+        self.focus.focus(window, cx);
+        self.run_filters(list, window, cx);
+    }
+
+    fn remove_filter(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let Screen::Viewer(v) = &self.screen else {
+            return;
+        };
+        let mut list = v.filters.clone();
+        if index < list.len() {
+            list.remove(index);
+            self.run_filters(list, window, cx);
+        }
+    }
+
+    fn reset_filters(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.run_filters(Vec::new(), window, cx);
+    }
+
+    /// Shows the rows passing `list`: starts a scan (or, for an empty list,
+    /// goes back to the whole file) and then shows the first page.
+    fn run_filters(&mut self, list: Vec<Condition>, window: &mut Window, cx: &mut Context<Self>) {
+        let Screen::Viewer(v) = &mut self.screen else {
+            return;
+        };
+        let previous = std::mem::replace(&mut v.filters, list.clone());
+        let old_scan = v.scan.take();
+        // Keep what is on screen; a scan that never showed a page is dropped.
+        if v.saved.is_none() {
+            v.saved = Some(Saved {
+                filters: previous,
+                scan: old_scan,
+                pager: v.pager,
+            });
+        }
+        v._poll = None;
+        v.page_error = None;
+
+        if list.is_empty() {
+            v.saved = None;
+            v.pager = Pager::new(v.file.num_rows(), MAX_PAGE_ROWS);
+            self.load_page(0, true, window, cx);
+            cx.notify();
+            return;
+        }
+        let filter = match Filter::new(v.file.schema(), list) {
+            Ok(filter) => filter,
+            Err(e) => {
+                v.page_error = Some(e.message(i18n::lang()).to_string());
+                self.cancel_scan(window, cx);
+                return;
+            }
+        };
+        v.scan = Some(ActiveScan {
+            scan: FilterScan::start(v.file.clone(), filter),
+            progress: ScanProgress::default(),
+            shown: false,
+        });
+        self.start_poll(window, cx);
+        cx.notify();
+    }
+
+    fn start_poll(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let task = cx.spawn_in(window, async move |this, cx| {
+            loop {
+                cx.background_executor().timer(POLL_EVERY).await;
+                let more = this
+                    .update_in(cx, |this, window, cx| this.poll_scan(window, cx))
+                    .unwrap_or(false);
+                if !more {
+                    break;
+                }
+            }
+        });
+        if let Screen::Viewer(v) = &mut self.screen {
+            v._poll = Some(task);
+        }
+    }
+
+    /// Takes the scan's progress; shows the first page as soon as it is
+    /// known. Returns whether to keep polling.
+    fn poll_scan(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let Screen::Viewer(v) = &mut self.screen else {
+            return false;
+        };
+        let Some(active) = &mut v.scan else {
+            return false;
+        };
+        let p = active.scan.progress();
+        let size = MAX_PAGE_ROWS as u64;
+        if let Some(e) = &p.error {
+            v.page_error = Some(format!(
+                "{}: {}",
+                t(T::FilterFailed),
+                e.message(i18n::lang())
+            ));
+        }
+        let first = !active.shown && (p.ready >= size || p.done);
+        // Until its first page shows, the table and pager keep what was there.
+        if active.shown || first {
+            v.pager.total_rows = if p.done {
+                p.found
+            } else {
+                p.ready / size * size
+            };
+            v.pager.counting = !p.done;
+        }
+        let more = !p.done;
+        active.progress = p;
+        if first {
+            active.shown = true;
+            v.saved = None;
+            v.pager.current = 0;
+            self.load_page(0, true, window, cx);
+        }
+        cx.notify();
+        more
+    }
+
+    /// "Отменить" while a filter is being applied: back to what was shown.
+    fn cancel_scan(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Screen::Viewer(v) = &mut self.screen else {
+            return;
+        };
+        let Some(saved) = v.saved.take() else {
+            return;
+        };
+        if let Some(active) = v.scan.take() {
+            active.scan.cancel();
+        }
+        v._poll = None;
+        v.filters = saved.filters;
+        v.pager = saved.pager;
+        let counting = saved.scan.as_ref().is_some_and(|s| !s.progress.done);
+        v.scan = saved.scan;
+        if counting {
+            self.start_poll(window, cx);
+        }
+        cx.notify();
+    }
+
+    /// Debug builds: `PARKET_DEBUG_FILTER="id > 5; editor:name contains x"`
+    /// applies conditions and fills the filter row, for checking the UI
+    /// without typing.
+    #[cfg(debug_assertions)]
+    fn debug_filters(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Ok(spec) = std::env::var("PARKET_DEBUG_FILTER") else {
+            return;
+        };
+        let Screen::Viewer(v) = &self.screen else {
+            return;
+        };
+        let schema = v.file.schema().clone();
+        let parse = |text: &str| -> Option<Condition> {
+            let mut parts = text.trim().splitn(3, ' ');
+            let column = schema.index_of(parts.next()?).ok()?;
+            let op = match parts.next()? {
+                "=" => parket_core::Op::Eq,
+                "!=" => parket_core::Op::Ne,
+                ">" => parket_core::Op::Gt,
+                ">=" => parket_core::Op::Ge,
+                "<" => parket_core::Op::Lt,
+                "<=" => parket_core::Op::Le,
+                "contains" => parket_core::Op::Contains,
+                "null" => parket_core::Op::IsNull,
+                "notnull" => parket_core::Op::NotNull,
+                _ => return None,
+            };
+            Some(Condition::new(column, op, parts.next().unwrap_or_default()))
+        };
+        let mut list = Vec::new();
+        let mut editor = None;
+        for item in spec.split(';') {
+            match item.trim().strip_prefix("editor:") {
+                Some(rest) => editor = parse(rest),
+                None => list.extend(parse(item)),
+            }
+        }
+        if !list.is_empty() {
+            self.run_filters(list, window, cx);
+        }
+        if let Some(c) = editor {
+            self.open_filter_editor(window, cx);
+            if let Screen::Viewer(v) = &mut self.screen
+                && let Some(e) = &mut v.editor
+            {
+                e.column
+                    .update(cx, |s, cx| s.set_selected_value(&c.column, window, cx));
+                e.column_changed(window, cx);
+                let op = parket_core::Op::ALL
+                    .iter()
+                    .position(|o| *o == c.op)
+                    .unwrap_or(0);
+                e.op.update(cx, |s, cx| s.set_selected_value(&op, window, cx));
+                e.value
+                    .update(cx, |i, cx| i.set_value(c.value.clone(), window, cx));
+                e.validate(cx);
+            }
         }
     }
 
@@ -618,6 +937,10 @@ impl ParketWindow {
         self.step_page(|p| p.last(), window, cx);
     }
 
+    fn on_add_filter(&mut self, _: &AddFilter, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_filter_editor(window, cx);
+    }
+
     fn on_close(&mut self, _: &CloseWindow, window: &mut Window, _: &mut Context<Self>) {
         window.remove_window();
     }
@@ -683,6 +1006,7 @@ impl Render for ParketWindow {
             .on_action(cx.listener(Self::on_first))
             .on_action(cx.listener(Self::on_last))
             .on_action(cx.listener(Self::on_close))
+            .on_action(cx.listener(Self::on_add_filter))
             .on_action(cx.listener(Self::on_copy_value))
             .on_action(cx.listener(Self::on_copy_row))
             .drag_over::<ExternalPaths>(|style, _, _, cx| {
@@ -928,7 +1252,37 @@ impl ParketWindow {
             None
         };
 
-        let content = if v.pager.total_rows == 0 {
+        let filter_bar = self.render_filter_bar(v, &theme, cx);
+        let applying = v
+            .scan
+            .as_ref()
+            .filter(|s| !s.shown)
+            .map(|s| s.progress.percent());
+        let nothing_found = !v.filters.is_empty()
+            && v.scan.as_ref().is_some_and(|s| s.shown && s.progress.done)
+            && v.pager.total_rows == 0;
+
+        let content = if nothing_found {
+            v_flex()
+                .flex_1()
+                .items_center()
+                .justify_center()
+                .gap_3()
+                .text_color(theme.muted_foreground)
+                .child(
+                    Icon::new(IconName::FunnelX)
+                        .size(px(40.))
+                        .text_color(theme.muted_foreground),
+                )
+                .child(div().text_lg().child(t(T::NothingFound)))
+                .child(
+                    Button::new("reset-filters-empty")
+                        .outline()
+                        .label(t(T::ResetFilters))
+                        .on_click(cx.listener(|this, _, w, cx| this.reset_filters(w, cx))),
+                )
+                .into_any_element()
+        } else if v.pager.total_rows == 0 && v.filters.is_empty() {
             v_flex()
                 .flex_1()
                 .items_center()
@@ -952,7 +1306,43 @@ impl ParketWindow {
                         .bordered(false)
                         .header_row_height(px(46.)),
                 )
-                .when(v.loading_slow, |d| {
+                .when_some(applying, |d, percent| {
+                    d.child(
+                        div()
+                            .absolute()
+                            .inset_0()
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .bg(theme.background.opacity(0.7))
+                            .child(
+                                h_flex()
+                                    .gap_3()
+                                    .px_4()
+                                    .py_3()
+                                    .rounded(px(10.))
+                                    .border_1()
+                                    .border_color(theme.border)
+                                    .bg(theme.popover)
+                                    .child(Spinner::new())
+                                    .child(div().text_sm().child(format!(
+                                        "{} {} {percent}%",
+                                        t(T::ApplyingFilter),
+                                        t(T::Scanned)
+                                    )))
+                                    .child(
+                                        Button::new("cancel-scan")
+                                            .small()
+                                            .outline()
+                                            .label(t(T::CancelScan))
+                                            .on_click(cx.listener(|this, _, w, cx| {
+                                                this.cancel_scan(w, cx)
+                                            })),
+                                    ),
+                            ),
+                    )
+                })
+                .when(v.loading_slow && applying.is_none(), |d| {
                     d.child(
                         div()
                             .absolute()
@@ -1020,11 +1410,7 @@ impl ParketWindow {
             )
             .child(t(T::Page))
             .child(div().w(px(84.)).child(Input::new(&v.page_input).small()))
-            .child(format!(
-                "{} {}",
-                t(T::Of),
-                i18n::number(pager.page_count(), lang)
-            ))
+            .child(format!("{} {}", t(T::Of), pager.page_count_text(lang)))
             .child(
                 Button::new("next")
                     .outline()
@@ -1056,11 +1442,164 @@ impl ParketWindow {
                         .min_w_0()
                         .h_full()
                         .children(banner)
+                        .child(filter_bar)
                         .child(content)
                         .children(error_line)
                         .child(footer),
                 ),
         )
+    }
+
+    fn render_filter_bar(
+        &self,
+        v: &Viewer,
+        theme: &gpui_kit::component::Theme,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let lang = i18n::lang();
+        let schema = v.file.schema();
+        let chips = v.filters.iter().enumerate().map(|(i, c)| {
+            h_flex()
+                .id(("filter-chip", i))
+                .flex_shrink_0()
+                .gap_1()
+                .pl_3()
+                .pr_1()
+                .h(px(28.))
+                .rounded_full()
+                .border_1()
+                .border_color(theme.primary.opacity(0.35))
+                .bg(theme.primary.opacity(0.1))
+                .text_sm()
+                .child(
+                    div()
+                        .max_w(px(360.))
+                        .truncate()
+                        .child(filters::chip_text(schema, c, lang)),
+                )
+                .child(
+                    Button::new(("remove-filter", i))
+                        .ghost()
+                        .xsmall()
+                        .rounded_full()
+                        .icon(IconName::X)
+                        .tooltip(t(T::RemoveFilter))
+                        .on_click(cx.listener(move |this, _, w, cx| this.remove_filter(i, w, cx))),
+                )
+        });
+
+        let found = (!v.filters.is_empty()).then(|| {
+            let text = match &v.scan {
+                Some(s) if s.progress.done => i18n::number(s.progress.found, lang),
+                Some(s) => format!("{} {}%", t(T::Counting), s.progress.percent()),
+                None => String::new(),
+            };
+            h_flex()
+                .flex_shrink_0()
+                .gap_2()
+                .text_sm()
+                .child(div().text_color(theme.muted_foreground).child(t(T::Found)))
+                .child(div().font_weight(FontWeight::SEMIBOLD).child(text))
+                .child(
+                    Button::new("reset-filters")
+                        .ghost()
+                        .small()
+                        .label(t(T::Reset))
+                        .on_click(cx.listener(|this, _, w, cx| this.reset_filters(w, cx))),
+                )
+        });
+
+        let bar = h_flex()
+            .flex_shrink_0()
+            .flex_wrap()
+            .gap_2()
+            .px_4()
+            .py_2()
+            .border_b_1()
+            .border_color(theme.border)
+            .children(chips)
+            .child(
+                Button::new("add-filter")
+                    .ghost()
+                    .small()
+                    .icon(IconName::Plus)
+                    .label(t(T::AddFilter))
+                    .tooltip(t(T::AddFilterTip))
+                    .on_click(cx.listener(|this, _, w, cx| this.open_filter_editor(w, cx))),
+            )
+            .child(div().flex_1())
+            .children(found);
+
+        let editor = v.editor.as_ref().map(|e| {
+            let ready = {
+                let c = e.condition(cx);
+                e.error.is_none()
+                    && (!c.op.needs_value()
+                        || e.uses_flag(cx)
+                        || parket_core::filter::check(schema, &c).is_ok())
+            };
+            let needs_value = e.selected_op(cx).needs_value();
+            let uses_flag = e.uses_flag(cx);
+            let error = e.error;
+            h_flex()
+                .key_context("FilterEditor")
+                .on_action(cx.listener(|this, _: &CancelFilterEditor, w, cx| {
+                    this.close_filter_editor(w, cx)
+                }))
+                .flex_shrink_0()
+                .flex_wrap()
+                .gap_2()
+                .px_4()
+                .py_2()
+                .border_b_1()
+                .border_color(theme.border)
+                .bg(theme.secondary.opacity(0.5))
+                .child(
+                    div().w(px(220.)).child(
+                        Select::new(&e.column)
+                            .small()
+                            .menu_width(px(280.))
+                            .search_placeholder(t(T::SearchColumn)),
+                    ),
+                )
+                .child(div().w(px(140.)).child(Select::new(&e.op).small()))
+                .when(needs_value && uses_flag, |row| {
+                    row.child(div().w(px(110.)).child(Select::new(&e.flag).small()))
+                })
+                .when(needs_value && !uses_flag, |row| {
+                    row.child(
+                        div()
+                            .w(px(260.))
+                            .rounded(theme.radius)
+                            .when(error.is_some(), |d| d.border_1().border_color(theme.danger))
+                            .child(Input::new(&e.value).small()),
+                    )
+                })
+                .child(
+                    Button::new("apply-filter")
+                        .primary()
+                        .small()
+                        .label(t(T::Apply))
+                        .disabled(!ready)
+                        .on_click(cx.listener(|this, _, w, cx| this.apply_filter_editor(w, cx))),
+                )
+                .child(
+                    Button::new("cancel-filter")
+                        .ghost()
+                        .small()
+                        .label(t(T::Cancel))
+                        .on_click(cx.listener(|this, _, w, cx| this.close_filter_editor(w, cx))),
+                )
+                .when_some(error, |row, error| {
+                    row.child(div().text_sm().text_color(theme.danger).child(error))
+                })
+        });
+
+        v_flex()
+            .flex_shrink_0()
+            .child(bar)
+            .children(editor)
+            .into_any_element()
     }
 
     fn render_schema(
@@ -1106,7 +1645,7 @@ impl ParketWindow {
                                 div()
                                     .text_xl()
                                     .font_weight(FontWeight::SEMIBOLD)
-                                    .child(i18n::number(v.pager.total_rows, lang)),
+                                    .child(i18n::number(v.file.num_rows(), lang)),
                             )
                             .child(
                                 div()
@@ -1468,6 +2007,127 @@ mod tests {
         cx.simulate_click(close, Modifiers::none());
         cx.run_until_parked();
         assert!(!cx.windows().contains(&handle));
+    }
+
+    /// Lets a running filter scan (real threads) finish and its result show.
+    fn settle(view: &Entity<ParketWindow>, cx: &mut VisualTestContext) {
+        for _ in 0..500 {
+            cx.executor().advance_clock(POLL_EVERY);
+            cx.run_until_parked();
+            let done = view.read_with(cx, |this, _| match &this.screen {
+                Screen::Viewer(v) => v.scan.as_ref().is_none_or(|s| s.progress.done),
+                _ => true,
+            });
+            if done {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        panic!("filter did not finish");
+    }
+
+    fn viewer<R>(
+        view: &Entity<ParketWindow>,
+        cx: &mut VisualTestContext,
+        f: impl FnOnce(&Viewer, &App) -> R,
+    ) -> R {
+        view.read_with(cx, |this, cx| match &this.screen {
+            Screen::Viewer(v) => f(v, cx),
+            _ => panic!("not in viewer"),
+        })
+    }
+
+    #[gpui_kit::test]
+    fn filters_from_the_filter_row(cx: &mut TestAppContext) {
+        setup(cx);
+        let dir = tempfile::tempdir().unwrap();
+        let path = write_file(dir.path(), 2_500);
+        let (view, cx) = open(cx, path);
+        cx.run_until_parked();
+
+        // Ctrl+F opens the row: column "id", condition "=".
+        cx.dispatch_action(AddFilter);
+        cx.run_until_parked();
+        let value = viewer(&view, cx, |v, _| v.editor.as_ref().unwrap().value.clone());
+
+        // A bad value marks the field and keeps "Apply" off.
+        cx.update(|window, cx| value.update(cx, |i, cx| i.focus(window, cx)));
+        cx.simulate_input("12a");
+        cx.run_until_parked();
+        assert!(viewer(&view, cx, |v, _| v
+            .editor
+            .as_ref()
+            .unwrap()
+            .error
+            .is_some()));
+        cx.update(|window, cx| view.update(cx, |this, cx| this.apply_filter_editor(window, cx)));
+        assert!(viewer(&view, cx, |v, _| v.filters.is_empty()));
+
+        // id = 2007, applied with Enter in the value field.
+        cx.update(|window, cx| value.update(cx, |i, cx| i.focus(window, cx)));
+        cx.simulate_keystrokes("backspace backspace backspace");
+        cx.simulate_input("2007");
+        cx.run_until_parked();
+        assert!(viewer(&view, cx, |v, _| v
+            .editor
+            .as_ref()
+            .unwrap()
+            .error
+            .is_none()));
+        cx.simulate_keystrokes("enter");
+        settle(&view, cx);
+        viewer(&view, cx, |v, cx| {
+            assert!(v.editor.is_none());
+            assert_eq!(v.filters.len(), 1);
+            assert_eq!((v.pager.total_rows, v.pager.counting), (1, false));
+            let page = &v.table.read(cx).delegate().data.as_ref().unwrap().page;
+            assert_eq!(page.num_rows(), 1);
+            // The row number is the row's place in the file.
+            assert_eq!(page.row_number(0), 2007);
+        });
+
+        // Two conditions: id >= 1000 and name is empty (every 5th row).
+        cx.update(|window, cx| {
+            view.update(cx, |this, cx| {
+                let list = vec![
+                    Condition::new(0, parket_core::Op::Ge, "1000"),
+                    Condition::new(1, parket_core::Op::IsNull, ""),
+                ];
+                this.run_filters(list, window, cx)
+            })
+        });
+        settle(&view, cx);
+        assert_eq!(viewer(&view, cx, |v, _| v.pager.total_rows), 300);
+        assert_eq!(viewer(&view, cx, |v, _| v.pager.page_count()), 1);
+
+        // Nothing found, then back to the whole file.
+        cx.update(|window, cx| {
+            view.update(cx, |this, cx| {
+                this.run_filters(
+                    vec![Condition::new(0, parket_core::Op::Lt, "0")],
+                    window,
+                    cx,
+                )
+            })
+        });
+        settle(&view, cx);
+        assert_eq!(viewer(&view, cx, |v, _| v.pager.total_rows), 0);
+        cx.update(|window, cx| view.update(cx, |this, cx| this.remove_filter(0, window, cx)));
+        cx.run_until_parked();
+        viewer(&view, cx, |v, cx| {
+            assert!(v.filters.is_empty() && v.scan.is_none());
+            assert_eq!(v.pager.total_rows, 2_500);
+            let page = &v.table.read(cx).delegate().data.as_ref().unwrap().page;
+            assert_eq!(page.row_number(0), 0);
+        });
+
+        // Escape closes the row without applying.
+        cx.dispatch_action(AddFilter);
+        cx.run_until_parked();
+        assert!(viewer(&view, cx, |v, _| v.editor.is_some()));
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+        assert!(viewer(&view, cx, |v, _| v.editor.is_none() && v.filters.is_empty()));
     }
 
     #[gpui_kit::test]

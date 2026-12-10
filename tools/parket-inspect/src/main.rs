@@ -3,12 +3,13 @@
 
 use std::path::PathBuf;
 use std::process::ExitCode;
-use std::time::Instant;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use clap::{Parser, Subcommand, ValueEnum};
 use parket_core::{
-    FormatOptions, IndexPresence, Lang, MAX_PAGE_ROWS, ParketError, ParquetFile, TypeNode,
-    format_bytes,
+    Condition, ErrorKind, Filter, FilterScan, FormatOptions, IndexPresence, Lang, MAX_PAGE_ROWS,
+    Op, ParketError, ParquetFile, TypeNode, format_bytes,
 };
 
 #[derive(Parser)]
@@ -58,6 +59,21 @@ enum Command {
         #[arg(long, default_value_t = 1)]
         seed: u64,
     },
+    /// Run a filter: time to the first page of results, full time, peak memory.
+    ///
+    /// Conditions are `column op value`, op one of = != > >= < <= contains
+    /// null notnull, e.g. `-w "category contains alpha" -w "id > 100"`.
+    Filter {
+        file: PathBuf,
+        #[arg(short = 'w', long = "where", required = true)]
+        conditions: Vec<String>,
+        /// Scanning threads (0 = automatic).
+        #[arg(long, default_value_t = 0)]
+        workers: usize,
+        /// Result rows to print.
+        #[arg(long, default_value_t = 5)]
+        rows: usize,
+    },
 }
 
 #[derive(Clone, Copy, ValueEnum)]
@@ -83,6 +99,12 @@ fn main() -> ExitCode {
             vertical,
         } => page(&file, number, size, rows, width, vertical, lang),
         Command::Bench { file, random, seed } => bench(&file, random, seed),
+        Command::Filter {
+            file,
+            conditions,
+            workers,
+            rows,
+        } => filter(&file, &conditions, workers, rows, lang),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
@@ -394,5 +416,119 @@ fn bench(path: &PathBuf, random: usize, seed: u64) -> Result<(), ParketError> {
         last_ms,
         peak
     );
+    Ok(())
+}
+
+fn parse_condition(text: &str, file: &ParquetFile) -> Result<Condition, ParketError> {
+    let bad = |why: &str| ParketError::new(ErrorKind::Unsupported, format!("{text:?}: {why}"));
+    let mut parts = text.trim().splitn(3, ' ');
+    let name = parts.next().unwrap_or_default();
+    let op = match parts.next().unwrap_or_default() {
+        "=" | "==" => Op::Eq,
+        "!=" | "≠" => Op::Ne,
+        ">" => Op::Gt,
+        ">=" | "≥" => Op::Ge,
+        "<" => Op::Lt,
+        "<=" | "≤" => Op::Le,
+        "contains" | "содержит" => Op::Contains,
+        "null" => Op::IsNull,
+        "notnull" => Op::NotNull,
+        other => return Err(bad(&format!("unknown operator {other:?}"))),
+    };
+    let column = file
+        .schema()
+        .index_of(name)
+        .map_err(|_| bad("no such column"))?;
+    Ok(Condition::new(column, op, parts.next().unwrap_or_default()))
+}
+
+fn filter(
+    path: &PathBuf,
+    texts: &[String],
+    workers: usize,
+    print_rows: usize,
+    lang: Lang,
+) -> Result<(), ParketError> {
+    let ms = |d: Duration| d.as_secs_f64() * 1e3;
+    let started = Instant::now();
+    let file = Arc::new(ParquetFile::open(path)?);
+    let conditions = texts
+        .iter()
+        .map(|t| parse_condition(t, &file))
+        .collect::<Result<Vec<_>, _>>()?;
+    let filter = Filter::new(file.schema(), conditions)
+        .map_err(|e| ParketError::new(ErrorKind::Unsupported, e.message(lang).to_string()))?;
+    let opened = started.elapsed();
+
+    let scan_started = Instant::now();
+    let scan = FilterScan::start_with_workers(file.clone(), filter, workers);
+    let mut first_page = None;
+    let mut last_percent = 0;
+    let progress = loop {
+        let p = scan.progress();
+        if first_page.is_none() {
+            let t = Instant::now();
+            if let Some(page) = scan.read_page(0, MAX_PAGE_ROWS)? {
+                first_page = Some((scan_started.elapsed(), ms(t.elapsed()), page));
+            }
+        }
+        if p.done {
+            break p;
+        }
+        if p.percent() >= last_percent + 25 {
+            last_percent = p.percent();
+            eprintln!("  {}% {:.0} ms", last_percent, ms(scan_started.elapsed()));
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    };
+    let full = scan_started.elapsed();
+    if let Some(e) = progress.error {
+        return Err(e);
+    }
+
+    let (first, first_read, page) = first_page.expect("scan finished");
+    println!("open:              {:>9.1} ms", ms(opened));
+    println!(
+        "first page:        {:>9.1} ms  ({} rows, read {:.1} ms)",
+        ms(first),
+        page.num_rows(),
+        first_read
+    );
+    println!("full scan:         {:>9.1} ms", ms(full));
+    println!(
+        "found:             {:>9} of {} rows",
+        progress.found, progress.total_rows
+    );
+    println!(
+        "row groups:        {:>9} skipped of {}",
+        progress.skipped_groups,
+        file.info().row_groups.len()
+    );
+    let total = progress.found;
+    if total > 0 {
+        let last = (total - 1) / MAX_PAGE_ROWS as u64;
+        let t = Instant::now();
+        let page = scan.read_page(last, MAX_PAGE_ROWS)?.expect("scan finished");
+        println!(
+            "last page ({:>6}): {:>9.1} ms  ({} rows)",
+            last + 1,
+            ms(t.elapsed()),
+            page.num_rows()
+        );
+    }
+    if let Some(rss) = peak_rss() {
+        println!("peak memory:       {:>9}", format_bytes(rss));
+    }
+    let opts = FormatOptions {
+        lang,
+        ..FormatOptions::default()
+    };
+    for row in 0..page.num_rows().min(print_rows) {
+        let mut json = page.row_json(row, &opts);
+        if json.chars().count() > 160 {
+            json = json.chars().take(160).collect::<String>() + "…";
+        }
+        println!("#{} {}", page.row_number(row), json);
+    }
     Ok(())
 }

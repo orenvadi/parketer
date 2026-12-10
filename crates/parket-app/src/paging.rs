@@ -11,6 +11,8 @@ pub struct Pager {
     pub total_rows: u64,
     pub page_size: usize,
     pub current: u64,
+    /// The total is still growing (a filter is counting matches).
+    pub counting: bool,
 }
 
 impl Pager {
@@ -19,6 +21,7 @@ impl Pager {
             total_rows,
             page_size: page_size.max(1),
             current: 0,
+            counting: false,
         }
     }
 
@@ -62,10 +65,19 @@ impl Pager {
         Some(self.clamp(n.saturating_sub(1)))
     }
 
-    /// "Строки 1–1 000 из 12 483 920".
+    /// Number of pages as shown: "12 484", or "12 484…" while counting.
+    pub fn page_count_text(&self, lang: Lang) -> String {
+        let n = i18n::number(self.page_count(), lang);
+        if self.counting { format!("{n}…") } else { n }
+    }
+
+    /// "Строки 1–1 000 из 12 483 920" ("… из 5 000…" while counting).
     pub fn status_text(&self, lang: Lang) -> String {
         let rows = self.rows();
-        let total = i18n::number(self.total_rows, lang);
+        let mut total = i18n::number(self.total_rows, lang);
+        if self.counting {
+            total.push('…');
+        }
         if rows.is_empty() {
             return format!("{} 0 {} {total}", T::Rows.get(lang), T::Of.get(lang));
         }
@@ -131,5 +143,9 @@ mod tests {
             "Rows 12,483,001–12,483,920 of 12,483,920"
         );
         assert_eq!(Pager::new(0, 1000).status_text(Lang::Ru), "Строки 0 из 0");
+        let mut p = Pager::new(5_000, 1000);
+        p.counting = true;
+        assert_eq!(p.status_text(Lang::En), "Rows 1–1,000 of 5,000…");
+        assert_eq!(p.page_count_text(Lang::En), "5…");
     }
 }
