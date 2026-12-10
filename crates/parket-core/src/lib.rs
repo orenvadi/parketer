@@ -4,20 +4,27 @@
 //!   present) and describes the file: [`FileInfo`], schema tree, row groups.
 //! - [`ParquetFile::read_page`] reads one page of at most [`MAX_PAGE_ROWS`]
 //!   rows, touching only the row groups and pages that hold them.
+//! - [`filter`] runs AND-ed conditions over the file in the background
+//!   ([`FilterScan`]) and serves pages of the result.
 //! - [`format`] turns cells into display text (and base64 for export).
 //! - [`ParketError`] classifies failures with RU/EN messages.
 
 pub mod error;
 pub mod file;
+pub mod filter;
 pub mod format;
 pub mod page;
 pub mod types;
 
 pub use error::{ErrorKind, ParketError};
 pub use file::{FileInfo, IndexPresence, PageIndexInfo, ParquetFile, RowGroupInfo};
+pub use filter::{Condition, ConditionError, Filter, FilterScan, Op, ScanProgress, ValueError};
 pub use format::{BinaryFormat, FormatOptions, format_cell, row_json};
 pub use page::{MAX_PAGE_ROWS, Page};
 pub use types::{TypeCategory, TypeNode};
+
+/// Arrow schema of a file, as returned by [`ParquetFile::schema`].
+pub use arrow::datatypes::SchemaRef;
 
 /// Name of the application, shared by the UI and tools.
 pub const APP_NAME: &str = "Parket";

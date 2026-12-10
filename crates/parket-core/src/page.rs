@@ -14,15 +14,35 @@ use crate::format::{FormatOptions, format_cell, row_json};
 /// Largest page the UI shows at once.
 pub const MAX_PAGE_ROWS: usize = 1000;
 
-/// A slice of rows `offset .. offset + num_rows()` of the file.
+/// Rows of the file: a slice `offset .. offset + num_rows()`, or (for a
+/// filter result) the rows listed in `row_numbers`.
 #[derive(Clone, Debug)]
 pub struct Page {
-    /// Row number (0-based, in the whole file) of the first row.
+    /// Row number (0-based, in the whole file) of the first row; for a filter
+    /// result, the position of the first row within the result.
     pub offset: u64,
     pub batch: RecordBatch,
+    /// Row numbers in the file (0-based) when the rows are not contiguous.
+    pub row_numbers: Option<Arc<[u64]>>,
 }
 
 impl Page {
+    /// Row number in the file (0-based) of row `row` of the page.
+    pub fn row_number(&self, row: usize) -> u64 {
+        match &self.row_numbers {
+            Some(numbers) => numbers[row],
+            None => self.offset + row as u64,
+        }
+    }
+
+    pub(crate) fn empty(offset: u64, schema: &SchemaRef) -> Self {
+        Self {
+            offset,
+            batch: RecordBatch::new_empty(display_schema(schema)),
+            row_numbers: None,
+        }
+    }
+
     pub fn num_rows(&self) -> usize {
         self.batch.num_rows()
     }
@@ -62,15 +82,11 @@ impl ParquetFile {
     /// [`RowSelection`] skips other rows; with an offset index whole pages
     /// are skipped without being read or decoded.
     pub fn read_page(&self, offset: u64, limit: usize) -> Result<Page, ParketError> {
-        let path = &self.info().path;
         let end = offset
             .saturating_add(limit.min(MAX_PAGE_ROWS) as u64)
             .min(self.num_rows());
         if offset >= end {
-            return Ok(Page {
-                offset,
-                batch: RecordBatch::new_empty(display_schema(self.schema())),
-            });
+            return Ok(Page::empty(offset, self.schema()));
         }
 
         let groups = &self.info().row_groups;
@@ -93,6 +109,26 @@ impl ParquetFile {
             selectors.push(RowSelector::skip(skip_after));
         }
 
+        let batch = self.read_rows(selected, RowSelection::from(selectors), take)?;
+        Ok(Page {
+            offset,
+            batch,
+            row_numbers: None,
+        })
+    }
+
+    /// Reads the `selection` of rows (relative to the listed row groups),
+    /// all columns, dictionaries decoded.
+    pub(crate) fn read_rows(
+        &self,
+        row_groups: Vec<usize>,
+        selection: RowSelection,
+        rows: usize,
+    ) -> Result<RecordBatch, ParketError> {
+        let path = &self.info().path;
+        if row_groups.is_empty() || rows == 0 {
+            return Ok(RecordBatch::new_empty(display_schema(self.schema())));
+        }
         // Cloned handles share the seek position: one read at a time.
         let _guard = self
             .read_lock
@@ -104,9 +140,9 @@ impl ParquetFile {
             .map_err(|e| ParketError::from_io(&e).with_path(path))?;
         let reader =
             ParquetRecordBatchReaderBuilder::new_with_metadata(file, self.metadata.clone())
-                .with_row_groups(selected)
-                .with_row_selection(RowSelection::from(selectors))
-                .with_batch_size(take)
+                .with_row_groups(row_groups)
+                .with_row_selection(selection)
+                .with_batch_size(rows)
                 .build()
                 .map_err(|e| ParketError::from_parquet(e).with_path(path))?;
 
@@ -119,8 +155,7 @@ impl ParquetFile {
             _ => concat_batches(self.schema(), &batches)
                 .map_err(|e| ParketError::from_arrow(e).with_path(path))?,
         };
-        let batch = undictionary(batch).map_err(|e| ParketError::from_arrow(e).with_path(path))?;
-        Ok(Page { offset, batch })
+        undictionary(batch).map_err(|e| ParketError::from_arrow(e).with_path(path))
     }
 }
 
