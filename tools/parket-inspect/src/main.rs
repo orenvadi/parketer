@@ -1,5 +1,5 @@
 //! Manual check of parket-core from the terminal: file info, schema, a page,
-//! and timings (`bench`).
+//! and timings (`bench`, `filter`, `export`).
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -8,8 +8,9 @@ use std::time::{Duration, Instant};
 
 use clap::{Parser, Subcommand, ValueEnum};
 use parket_core::{
-    Condition, ErrorKind, Filter, FilterScan, FormatOptions, IndexPresence, Lang, MAX_PAGE_ROWS,
-    Op, ParketError, ParquetFile, TypeNode, format_bytes,
+    Condition, ErrorKind, Export, ExportFormat, ExportOptions, ExportOutcome, Filter, FilterScan,
+    FormatOptions, IndexPresence, Lang, MAX_PAGE_ROWS, Op, ParketError, ParquetFile, TypeNode,
+    format_bytes,
 };
 
 #[derive(Parser)]
@@ -74,6 +75,28 @@ enum Command {
         #[arg(long, default_value_t = 5)]
         rows: usize,
     },
+    /// Export the whole file: time, output size, peak memory.
+    Export {
+        file: PathBuf,
+        #[arg(value_enum)]
+        format: FormatArg,
+        /// Output path (default: next to the file, new extension).
+        #[arg(short, long)]
+        output: Option<PathBuf>,
+        /// Decoding threads (0 = automatic).
+        #[arg(long, default_value_t = 0)]
+        workers: usize,
+        /// Excel: data rows per sheet.
+        #[arg(long, default_value_t = parket_core::export::XLSX_ROWS_PER_SHEET)]
+        rows_per_sheet: u32,
+    },
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+enum FormatArg {
+    Csv,
+    Xlsx,
+    Json,
 }
 
 #[derive(Clone, Copy, ValueEnum)]
@@ -105,6 +128,25 @@ fn main() -> ExitCode {
             workers,
             rows,
         } => filter(&file, &conditions, workers, rows, lang),
+        Command::Export {
+            file,
+            format,
+            output,
+            workers,
+            rows_per_sheet,
+        } => {
+            let format = match format {
+                FormatArg::Csv => ExportFormat::Csv,
+                FormatArg::Xlsx => ExportFormat::Xlsx,
+                FormatArg::Json => ExportFormat::Json,
+            };
+            let options = ExportOptions {
+                workers,
+                rows_per_sheet,
+                ..ExportOptions::new(format)
+            };
+            export(&file, output, options, lang)
+        }
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
@@ -529,6 +571,56 @@ fn filter(
             json = json.chars().take(160).collect::<String>() + "…";
         }
         println!("#{} {}", page.row_number(row), json);
+    }
+    Ok(())
+}
+
+fn export(
+    path: &PathBuf,
+    output: Option<PathBuf>,
+    options: ExportOptions,
+    lang: Lang,
+) -> Result<(), ParketError> {
+    let file = Arc::new(ParquetFile::open(path)?);
+    let target =
+        output.unwrap_or_else(|| parket_core::export::default_target(path, options.format));
+    let started = Instant::now();
+    let export = Export::start(file.clone(), target.clone(), options);
+    let mut last_percent = 0;
+    let mut finishing = None;
+    let outcome = loop {
+        let p = export.progress();
+        if let Some(outcome) = p.outcome {
+            break outcome;
+        }
+        if p.percent() >= last_percent + 10 {
+            last_percent = p.percent();
+            eprintln!(
+                "  {}% {:.1} s",
+                last_percent,
+                started.elapsed().as_secs_f64()
+            );
+        }
+        if p.finishing && finishing.is_none() {
+            finishing = Some(started.elapsed());
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    let total = started.elapsed();
+    if let ExportOutcome::Failed(e) = &outcome {
+        eprintln!("{}", e.message(lang));
+        return Err(ParketError::new(ErrorKind::Io, e.details.clone()));
+    }
+    println!("output:            {}", target.display());
+    println!("rows:              {:>9}", file.num_rows());
+    println!("time:              {:>9.1} s", total.as_secs_f64());
+    if let Some(f) = finishing {
+        println!("  of it finishing: {:>9.1} s", (total - f).as_secs_f64());
+    }
+    let size = std::fs::metadata(&target).map(|m| m.len()).unwrap_or(0);
+    println!("output size:       {:>9}", format_bytes(size));
+    if let Some(rss) = peak_rss() {
+        println!("peak memory:       {:>9}", format_bytes(rss));
     }
     Ok(())
 }

@@ -6,10 +6,12 @@
 //!   rows, touching only the row groups and pages that hold them.
 //! - [`filter`] runs AND-ed conditions over the file in the background
 //!   ([`FilterScan`]) and serves pages of the result.
+//! - [`export`] writes the whole file to CSV, JSON or Excel in the background.
 //! - [`format`] turns cells into display text (and base64 for export).
 //! - [`ParketError`] classifies failures with RU/EN messages.
 
 pub mod error;
+pub mod export;
 pub mod file;
 pub mod filter;
 pub mod format;
@@ -17,6 +19,10 @@ pub mod page;
 pub mod types;
 
 pub use error::{ErrorKind, ParketError};
+pub use export::{
+    Export, ExportError, ExportErrorKind, ExportFormat, ExportOptions, ExportOutcome,
+    ExportProgress,
+};
 pub use file::{FileInfo, IndexPresence, PageIndexInfo, ParquetFile, RowGroupInfo};
 pub use filter::{Condition, ConditionError, Filter, FilterScan, Op, ScanProgress, ValueError};
 pub use format::{BinaryFormat, FormatOptions, format_cell, row_json};

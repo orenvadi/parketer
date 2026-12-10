@@ -54,7 +54,37 @@ texts! {
     LoadingPage => "Загружаем страницу…", "Loading the page…";
     OpenEllipsis => "Открыть…", "Open…";
     ExportEllipsis => "Экспорт…", "Export…";
-    ExportLater => "Экспорт появится в следующей версии", "Export comes in a later version";
+    ExportTip => "Выгрузить файл в CSV, Excel или JSON (Ctrl+E)",
+        "Export the file to CSV, Excel or JSON (Ctrl+E)";
+    ExportRunning => "Экспорт уже идёт", "An export is already running";
+    ExportTitle => "Экспорт", "Export";
+    ExportWholeFile => "Выгружается весь файл целиком, фильтры не применяются",
+        "The whole file is exported; filters are not applied";
+    Format => "Формат", "Format";
+    CsvDescription => "Таблица с разделителем «;» в UTF-8. Открывается в Excel, LibreOffice и любой программе. Самый быстрый.",
+        "A “;”-separated table in UTF-8. Opens in Excel, LibreOffice and anything else. The fastest.";
+    XlsxDescription => "Книга Excel: настоящие числа и даты, по 1\u{a0}000\u{a0}000 строк на лист. Самый медленный.",
+        "An Excel workbook: real numbers and dates, 1,000,000 rows per sheet. The slowest.";
+    JsonDescription => "Массив объектов в UTF-8, для программ и скриптов.",
+        "An array of objects in UTF-8, for programs and scripts.";
+    SaveTo => "Сохранить в", "Save to";
+    ChangePath => "Изменить…", "Change…";
+    FileExists => "Такой файл уже есть, он будет заменён", "This file exists and will be replaced";
+    DoExport => "Экспортировать", "Export";
+    ExportTo => "Экспорт в", "Export to";
+    Packing => "упаковываем файл…", "packing the file…";
+    Saving => "сохраняем файл…", "saving the file…";
+    CancelExport => "Отменить", "Cancel";
+    Done => "Готово", "Done";
+    SavedTo => "Сохранено:", "Saved:";
+    ShowInFolder => "Показать в папке", "Show in folder";
+    ExportFailed => "Не удалось экспортировать", "Export failed";
+    Dismiss => "Скрыть", "Dismiss";
+    CloseDuringExport => "Экспорт ещё идёт. Остановить и закрыть?",
+        "An export is still running. Stop it and close?";
+    CloseDuringExportHint => "Недописанный файл будет удалён.", "The unfinished file will be deleted.";
+    KeepExporting => "Продолжить экспорт", "Keep exporting";
+    StopAndClose => "Остановить и закрыть", "Stop and close";
     ToggleSchema => "Показать или скрыть схему (Ctrl+B)", "Show or hide the schema (Ctrl+B)";
     Schema => "Схема", "Schema";
     RowsWord => "строк", "rows";
@@ -202,6 +232,77 @@ pub fn bytes(n: u64, lang: Lang) -> String {
     format!("{text}\u{a0}{}", units[unit])
 }
 
+/// Russian plural form for `n`: 1 строка, 2 строки, 5 строк.
+pub fn plural<'a>(n: u64, one: &'a str, few: &'a str, many: &'a str) -> &'a str {
+    let (last, last_two) = (n % 10, n % 100);
+    if (11..=14).contains(&last_two) {
+        many
+    } else if last == 1 {
+        one
+    } else if (2..=4).contains(&last) {
+        few
+    } else {
+        many
+    }
+}
+
+/// "37 %" in Russian (no-break space), "37%" in English.
+pub fn percent(p: u32, lang: Lang) -> String {
+    match lang {
+        Lang::Ru => format!("{p}\u{a0}%"),
+        Lang::En => format!("{p}%"),
+    }
+}
+
+/// "4 618 000 из 12 483 920 строк" / "4,618,000 of 12,483,920 rows".
+pub fn rows_of(done: u64, total: u64, lang: Lang) -> String {
+    let (d, n) = (number(done, lang), number(total, lang));
+    match lang {
+        Lang::Ru => format!("{d} из {n} строк"),
+        Lang::En => format!("{d} of {n} rows"),
+    }
+}
+
+/// "осталось ~2 мин" / "about 2 min left", rounded up; seconds below a
+/// minute in steps of 5.
+pub fn time_left(secs: f64, lang: Lang) -> String {
+    let text = if secs < 59.5 {
+        let s = ((secs / 5.0).ceil() as u64).max(1) * 5;
+        format!("{s}\u{a0}{}", lang.pick("с", "s"))
+    } else {
+        let m = (secs / 60.0).ceil() as u64;
+        format!("{m}\u{a0}{}", lang.pick("мин", "min"))
+    };
+    match lang {
+        Lang::Ru => format!("осталось ~{text}"),
+        Lang::En => format!("about {text} left"),
+    }
+}
+
+/// The dialog's warning about a big Excel export.
+pub fn sheets_warning(rows: u64, sheets: u64, lang: Lang) -> String {
+    let (r, s) = (number(rows, lang), number(sheets, lang));
+    match lang {
+        Lang::Ru => format!(
+            "{r} {} займут {s} {}. Excel может не открыть такой большой файл",
+            plural(rows, "строка", "строки", "строк"),
+            plural(sheets, "лист", "листа", "листов"),
+        ),
+        Lang::En => format!("{r} rows take {s} sheets. Excel may fail to open a file this large"),
+    }
+}
+
+/// "Не удалось экспортировать: не хватает места на диске".
+pub fn export_error(error: &parket_core::ExportError, lang: Lang) -> String {
+    let message = error.message(lang);
+    let mut chars = message.chars();
+    let message: String = match chars.next() {
+        Some(first) => first.to_lowercase().chain(chars).collect(),
+        None => String::new(),
+    };
+    format!("{}: {message}", T::ExportFailed.get(lang))
+}
+
 const MONTHS_RU: [&str; 12] = [
     "янв", "фев", "мар", "апр", "мая", "июн", "июл", "авг", "сен", "окт", "ноя", "дек",
 ];
@@ -255,6 +356,35 @@ mod tests {
         assert_eq!(bytes(512, Lang::Ru), "512\u{a0}Б");
         assert_eq!(bytes(3_435_973_837, Lang::Ru), "3,2\u{a0}ГБ");
         assert_eq!(bytes(1_073_741_824, Lang::En), "1.0\u{a0}GB");
+    }
+
+    #[test]
+    fn export_texts() {
+        assert_eq!(plural(1, "строка", "строки", "строк"), "строка");
+        assert_eq!(plural(3, "строка", "строки", "строк"), "строки");
+        assert_eq!(plural(12, "строка", "строки", "строк"), "строк");
+        assert_eq!(plural(21, "лист", "листа", "листов"), "лист");
+        assert_eq!(plural(13, "лист", "листа", "листов"), "листов");
+        assert_eq!(percent(37, Lang::Ru), "37\u{a0}%");
+        assert_eq!(
+            rows_of(4_618_000, 12_483_920, Lang::Ru),
+            "4\u{a0}618\u{a0}000 из 12\u{a0}483\u{a0}920 строк"
+        );
+        assert_eq!(time_left(100.0, Lang::Ru), "осталось ~2\u{a0}мин");
+        assert_eq!(time_left(12.0, Lang::Ru), "осталось ~15\u{a0}с");
+        assert_eq!(time_left(0.2, Lang::En), "about 5\u{a0}s left");
+        assert_eq!(
+            sheets_warning(12_483_920, 13, Lang::Ru),
+            "12\u{a0}483\u{a0}920 строк займут 13 листов. Excel может не открыть такой большой файл"
+        );
+        let e = parket_core::ExportError {
+            kind: parket_core::ExportErrorKind::DiskFull,
+            details: String::new(),
+        };
+        assert_eq!(
+            export_error(&e, Lang::Ru),
+            "Не удалось экспортировать: не хватает места на диске"
+        );
     }
 
     #[test]

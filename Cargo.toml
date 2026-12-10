@@ -31,7 +31,10 @@ chrono = { version = "0.4", default-features = false, features = ["std"] }
 base64 = "0.22"
 serde_json = "1"
 regex = "1"
+rust_xlsxwriter = { version = "0.105", features = ["constant_memory", "chrono"] }
 tempfile = "3"
+# Reading back .xlsx files in tests (the version rust_xlsxwriter uses).
+zip = { version = "9", default-features = false, features = ["deflate"] }
 anyhow = "1"
 clap = { version = "4", features = ["derive"] }
 

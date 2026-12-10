@@ -180,7 +180,7 @@ fn display_schema(schema: &SchemaRef) -> SchemaRef {
 }
 
 /// Decodes top-level dictionary columns, so that formatting reads values directly.
-fn undictionary(batch: RecordBatch) -> Result<RecordBatch, arrow::error::ArrowError> {
+pub(crate) fn undictionary(batch: RecordBatch) -> Result<RecordBatch, arrow::error::ArrowError> {
     let schema = display_schema(batch.schema_ref());
     if Arc::ptr_eq(&schema, batch.schema_ref()) {
         return Ok(batch);

@@ -71,6 +71,11 @@ pub fn format_cell(array: &dyn Array, row: usize, options: &FormatOptions) -> Op
     Some(out)
 }
 
+/// Appends the text of a non-null cell to `out` (what [`format_cell`] returns).
+pub(crate) fn write_cell(array: &dyn Array, row: usize, options: &FormatOptions, out: &mut String) {
+    write_value(array, row, options, false, out);
+}
+
 /// A whole row as a one-line JSON object `{"column": value, ...}`.
 pub fn row_json(batch: &arrow::array::RecordBatch, row: usize, options: &FormatOptions) -> String {
     let mut out = String::from("{");
@@ -314,7 +319,7 @@ pub fn decimal(digits: &str, scale: i8) -> String {
     format!("{sign}{int}.{frac}")
 }
 
-fn split(value: i64, unit: TimeUnit) -> (i64, u32, usize) {
+pub(crate) fn split(value: i64, unit: TimeUnit) -> (i64, u32, usize) {
     let (per_sec, digits) = match unit {
         TimeUnit::Second => (1, 0),
         TimeUnit::Millisecond => (1_000, 3),
@@ -370,7 +375,7 @@ fn timestamp(value: i64, unit: TimeUnit, tz: Option<&str>) -> String {
     }
 }
 
-fn is_utc(tz: &str) -> bool {
+pub(crate) fn is_utc(tz: &str) -> bool {
     matches!(
         tz.to_ascii_uppercase().as_str(),
         "UTC" | "Z" | "+00:00" | "+0000" | "+00" | "ETC/UTC" | "GMT" | "ETC/GMT"

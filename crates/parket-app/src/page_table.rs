@@ -97,7 +97,7 @@ impl PageTable {
     }
 
     /// Row number in the file (0-based) of a table row.
-    fn row_number(&self, row: usize) -> u64 {
+    pub(crate) fn row_number(&self, row: usize) -> u64 {
         self.data.as_ref().map_or(row as u64, |d| {
             if row < d.page.num_rows() {
                 d.page.row_number(row)

@@ -2,6 +2,7 @@
 
 mod actions;
 mod app;
+mod export;
 mod filters;
 mod i18n;
 mod page_table;

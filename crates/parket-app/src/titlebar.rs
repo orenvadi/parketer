@@ -7,6 +7,8 @@
 use gpui_kit::component::{ActiveTheme as _, Icon, IconName, Sizable as _, TitleBar, h_flex};
 use gpui_kit::*;
 
+use crate::actions::CloseWindow;
+
 /// Height of the bar, close to libadwaita's header bar.
 pub const HEIGHT: Pixels = px(38.);
 /// Width of one window button slot.
@@ -135,7 +137,8 @@ fn render_control(control: Control, maximized: bool, fg: Hsla, cx: &App) -> impl
                     match control {
                         Control::Minimize => window.minimize_window(),
                         Control::Maximize => window.zoom_window(),
-                        Control::Close => window.remove_window(),
+                        // Through the action, which asks first while an export runs.
+                        Control::Close => window.dispatch_action(Box::new(CloseWindow), cx),
                     }
                 })
                 .child(Icon::new(icon).xsmall()),

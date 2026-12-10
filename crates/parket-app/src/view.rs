@@ -19,12 +19,13 @@ use gpui_kit::component::{
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use parket_core::{
-    Condition, ErrorKind, Filter, FilterScan, MAX_PAGE_ROWS, ParketError, ParquetFile,
-    ScanProgress, TypeNode,
+    Condition, ErrorKind, Export, ExportFormat, ExportOptions, ExportOutcome, Filter, FilterScan,
+    MAX_PAGE_ROWS, ParketError, ParquetFile, ScanProgress, TypeNode,
 };
 
 use crate::actions::*;
 use crate::app::{self, AppState};
+use crate::export::{self, ExportStatus, Running};
 use crate::filters::{self, FilterEditor};
 use crate::i18n::{self, T, t};
 use crate::page_table::{PageCells, PageTable};
@@ -129,6 +130,9 @@ pub struct ParketWindow {
     open_generation: u64,
     /// The window title, also shown in our own title bar under CSD.
     title: SharedString,
+    /// The export of this window (one at a time), or its result.
+    export: Option<ExportStatus>,
+    _export_poll: Option<Task<()>>,
     _watch: Task<()>,
     _appearance: Subscription,
 }
@@ -144,6 +148,13 @@ impl ParketWindow {
         let focus = cx.focus_handle();
         focus.focus(window, cx);
 
+        // Closing by the compositor (or Alt+F4) asks first during an export.
+        let this = cx.entity().downgrade();
+        window.on_window_should_close(cx, move |window, cx| {
+            this.update(cx, |this, cx| this.may_close(window, cx))
+                .unwrap_or(true)
+        });
+
         let watch = cx.spawn(async move |this, cx| {
             loop {
                 cx.background_executor().timer(WATCH_EVERY).await;
@@ -158,6 +169,8 @@ impl ParketWindow {
             screen: Screen::Empty,
             open_generation: 0,
             title: t(T::AppName).into(),
+            export: None,
+            _export_poll: None,
             _watch: watch,
             _appearance: appearance,
         };
@@ -243,7 +256,10 @@ impl ParketWindow {
                 let viewer = self.build_viewer(path, file, cells, window, cx);
                 self.screen = Screen::Viewer(Box::new(viewer));
                 #[cfg(debug_assertions)]
-                self.debug_filters(window, cx);
+                {
+                    self.debug_filters(window, cx);
+                    self.debug_export(window, cx);
+                }
             }
             Err(error) => {
                 if error.kind == ErrorKind::NotFound {
@@ -747,6 +763,203 @@ impl ParketWindow {
         }
     }
 
+    // ----- export --------------------------------------------------------
+
+    pub(crate) fn export_status(&self) -> Option<&ExportStatus> {
+        self.export.as_ref()
+    }
+
+    fn export_running(&self) -> bool {
+        matches!(self.export, Some(ExportStatus::Running(_)))
+    }
+
+    fn open_export_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.export_running() {
+            return;
+        }
+        let Screen::Viewer(v) = &self.screen else {
+            return;
+        };
+        let (path, rows) = (v.path.clone(), v.file.num_rows());
+        export::open_dialog(&path, rows, ExportFormat::Csv, window, cx);
+    }
+
+    /// Debug builds: `PARKET_DEBUG_EXPORT=dialog` (or `dialog:xlsx`) opens
+    /// the dialog, `csv:/path/out.csv` starts an export at once.
+    #[cfg(debug_assertions)]
+    fn debug_export(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Ok(spec) = std::env::var("PARKET_DEBUG_EXPORT") else {
+            return;
+        };
+        let Screen::Viewer(v) = &self.screen else {
+            return;
+        };
+        let (kind, rest) = spec.split_once(':').unwrap_or((spec.as_str(), ""));
+        let format_of = |name: &str| {
+            ExportFormat::ALL
+                .into_iter()
+                .find(|f| f.extension() == name)
+        };
+        if kind == "dialog" {
+            let format = format_of(rest).unwrap_or_default();
+            let (path, rows) = (v.path.clone(), v.file.num_rows());
+            export::open_dialog(&path, rows, format, window, cx);
+        } else if let Some(format) = format_of(kind) {
+            self.start_export(format, PathBuf::from(rest), window, cx);
+        }
+    }
+
+    pub(crate) fn start_export(
+        &mut self,
+        format: ExportFormat,
+        target: PathBuf,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.export_running() {
+            return;
+        }
+        let Screen::Viewer(v) = &self.screen else {
+            return;
+        };
+        let export = Export::start(v.file.clone(), target, ExportOptions::new(format));
+        self.export = Some(ExportStatus::Running(Running::new(export)));
+        self._export_poll = Some(cx.spawn_in(window, async move |this, cx| {
+            loop {
+                cx.background_executor().timer(export::POLL_EVERY).await;
+                let more = this
+                    .update_in(cx, |this, _, cx| this.poll_export(cx))
+                    .unwrap_or(false);
+                if !more {
+                    break;
+                }
+            }
+        }));
+        cx.notify();
+    }
+
+    /// Takes the export's progress; returns whether to keep polling.
+    fn poll_export(&mut self, cx: &mut Context<Self>) -> bool {
+        let Some(ExportStatus::Running(run)) = &mut self.export else {
+            return false;
+        };
+        run.progress = run.export.progress();
+        cx.notify();
+        let Some(outcome) = run.progress.outcome.clone() else {
+            return true;
+        };
+        self.export = match outcome {
+            ExportOutcome::Saved => Some(ExportStatus::Saved(run.export.target().to_path_buf())),
+            ExportOutcome::Cancelled => None,
+            ExportOutcome::Failed(e) => {
+                eprintln!("parket: export failed: {e}");
+                Some(ExportStatus::Failed(i18n::export_error(&e, i18n::lang())))
+            }
+        };
+        false
+    }
+
+    pub(crate) fn cancel_export(&mut self, cx: &mut Context<Self>) {
+        if let Some(ExportStatus::Running(run)) = &self.export {
+            run.export.cancel();
+            cx.notify();
+        }
+    }
+
+    pub(crate) fn dismiss_export(&mut self, cx: &mut Context<Self>) {
+        if !self.export_running() {
+            self.export = None;
+            cx.notify();
+        }
+    }
+
+    /// Whether the window may close now; during an export, asks instead.
+    fn may_close(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        if !self.export_running() {
+            return true;
+        }
+        self.confirm_close(window, cx);
+        false
+    }
+
+    fn request_close(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.may_close(window, cx) {
+            window.remove_window();
+        }
+    }
+
+    /// «Экспорт ещё идёт. Остановить и закрыть?»
+    fn confirm_close(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let this = cx.entity().downgrade();
+        window.open_dialog(cx, move |dialog, _, cx| {
+            let theme = cx.theme();
+            let this = this.clone();
+            dialog.title(t(T::CloseDuringExport)).w(px(460.)).child(
+                v_flex()
+                    .gap_4()
+                    .child(
+                        div()
+                            .text_sm()
+                            .text_color(theme.muted_foreground)
+                            .child(t(T::CloseDuringExportHint)),
+                    )
+                    .child(
+                        h_flex()
+                            .justify_end()
+                            .gap_2()
+                            .child(
+                                Button::new("keep-exporting")
+                                    .label(t(T::KeepExporting))
+                                    .on_click(|_, window, cx| window.close_dialog(cx)),
+                            )
+                            .child(
+                                Button::new("stop-and-close")
+                                    .danger()
+                                    .label(t(T::StopAndClose))
+                                    .on_click(move |_, window, cx| {
+                                        window.close_dialog(cx);
+                                        this.update(cx, |this, cx| this.stop_and_close(window, cx))
+                                            .ok();
+                                    }),
+                            ),
+                    ),
+            )
+        });
+    }
+
+    /// Cancels the export and closes the window once its partial file is
+    /// deleted (within one batch; an Excel file being packed finishes first).
+    fn stop_and_close(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(ExportStatus::Running(run)) = &self.export else {
+            window.remove_window();
+            return;
+        };
+        run.export.cancel();
+        self._export_poll = None;
+        cx.spawn_in(window, async move |this, cx| {
+            loop {
+                let ended = this
+                    .read_with(cx, |this, _| match &this.export {
+                        Some(ExportStatus::Running(run)) => run.export.progress().outcome.is_some(),
+                        _ => true,
+                    })
+                    .unwrap_or(true);
+                if ended {
+                    break;
+                }
+                cx.background_executor()
+                    .timer(Duration::from_millis(20))
+                    .await;
+            }
+            this.update_in(cx, |this, window, _| {
+                this.export = None;
+                window.remove_window();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
     // ----- disk changes --------------------------------------------------
 
     fn check_disk(&mut self, cx: &mut Context<Self>) {
@@ -820,7 +1033,8 @@ impl ParketWindow {
             (meta.name.clone(), meta.type_name.clone())
         };
         let full = delegate.full_value(row, col);
-        let row_number = v.pager.rows().start + row as u64 + 1;
+        // The row's place in the file, also in filter mode.
+        let row_number = delegate.row_number(row) + 1;
         let shown: Option<SharedString> = full.as_ref().map(|s| {
             if s.chars().count() > CARD_CHARS {
                 s.chars().take(CARD_CHARS).collect::<String>().into()
@@ -941,8 +1155,12 @@ impl ParketWindow {
         self.open_filter_editor(window, cx);
     }
 
-    fn on_close(&mut self, _: &CloseWindow, window: &mut Window, _: &mut Context<Self>) {
-        window.remove_window();
+    fn on_close(&mut self, _: &CloseWindow, window: &mut Window, cx: &mut Context<Self>) {
+        self.request_close(window, cx);
+    }
+
+    fn on_export(&mut self, _: &ExportFile, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_export_dialog(window, cx);
     }
 
     fn on_copy_value(&mut self, _: &CopyValue, window: &mut Window, cx: &mut Context<Self>) {
@@ -1007,6 +1225,7 @@ impl Render for ParketWindow {
             .on_action(cx.listener(Self::on_last))
             .on_action(cx.listener(Self::on_close))
             .on_action(cx.listener(Self::on_add_filter))
+            .on_action(cx.listener(Self::on_export))
             .on_action(cx.listener(Self::on_copy_value))
             .on_action(cx.listener(Self::on_copy_row))
             .drag_over::<ExternalPaths>(|style, _, _, cx| {
@@ -1158,6 +1377,8 @@ impl ParketWindow {
         };
         let theme = cx.theme().clone();
         let lang = i18n::lang();
+        let running = self.export_running();
+        let export_bar = self.render_export_bar(cx);
 
         let toolbar = h_flex()
             .h(px(52.))
@@ -1209,8 +1430,15 @@ impl ParketWindow {
                 Button::new("export")
                     .primary()
                     .label(t(T::ExportEllipsis))
-                    .disabled(true)
-                    .tooltip(t(T::ExportLater)),
+                    .disabled(running)
+                    .tooltip(if running {
+                        t(T::ExportRunning)
+                    } else {
+                        t(T::ExportTip)
+                    })
+                    .on_click(
+                        cx.listener(|this, _, window, cx| this.open_export_dialog(window, cx)),
+                    ),
             );
 
         let banner = v.change.map(|change| {
@@ -1445,6 +1673,7 @@ impl ParketWindow {
                         .child(filter_bar)
                         .child(content)
                         .children(error_line)
+                        .children(export_bar)
                         .child(footer),
                 ),
         )
@@ -2128,6 +2357,129 @@ mod tests {
         cx.simulate_keystrokes("escape");
         cx.run_until_parked();
         assert!(viewer(&view, cx, |v, _| v.editor.is_none() && v.filters.is_empty()));
+    }
+
+    /// Lets a running export (real threads) end.
+    fn settle_export(view: &Entity<ParketWindow>, cx: &mut VisualTestContext) {
+        for _ in 0..2000 {
+            cx.executor().advance_clock(export::POLL_EVERY);
+            cx.run_until_parked();
+            if !view.read_with(cx, |this, _| this.export_running()) {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        panic!("export did not finish");
+    }
+
+    fn click(cx: &mut VisualTestContext, selector: &'static str) {
+        let point = cx
+            .debug_bounds(selector)
+            .unwrap_or_else(|| panic!("{selector} not drawn"))
+            .center();
+        cx.simulate_click(point, Modifiers::none());
+        cx.run_until_parked();
+    }
+
+    #[gpui_kit::test]
+    fn export_from_the_dialog(cx: &mut TestAppContext) {
+        setup(cx);
+        let dir = tempfile::tempdir().unwrap();
+        let path = write_file(dir.path(), 2_500);
+        let (view, cx) = open(cx, path);
+        cx.run_until_parked();
+
+        // Ctrl+E opens the dialog; JSON, then «Изменить…» with a name
+        // without extension: the format's is added.
+        cx.dispatch_action(ExportFile);
+        cx.run_until_parked();
+        assert!(cx.update(|window, cx| window.has_active_dialog(cx)));
+        assert!(cx.debug_bounds("export-warning").is_none());
+        click(cx, "export-format-json");
+        click(cx, "export-change");
+        assert!(cx.did_prompt_for_new_path());
+        let folder = dir.path().to_path_buf();
+        cx.simulate_new_path_selection(move |_| Some(folder.join("выгрузка")));
+        cx.run_until_parked();
+        click(cx, "export-start");
+        assert!(!cx.update(|window, cx| window.has_active_dialog(cx)));
+        assert!(view.read_with(cx, |this, _| this.export.is_some()));
+
+        settle_export(&view, cx);
+        let target = dir.path().join("выгрузка.json");
+        view.read_with(cx, |this, _| match &this.export {
+            Some(ExportStatus::Saved(path)) => assert_eq!(path, &target),
+            _ => panic!("not saved"),
+        });
+        assert!(cx.debug_bounds("export-done").is_some());
+        let rows: Vec<serde_json::Value> =
+            serde_json::from_str(&std::fs::read_to_string(&target).unwrap()).unwrap();
+        assert_eq!(rows.len(), 2_500);
+        assert_eq!(rows[7]["name"], "имя 7");
+
+        // × hides the result.
+        view.update(cx, |this, cx| this.dismiss_export(cx));
+        assert!(view.read_with(cx, |this, _| this.export.is_none()));
+
+        // A failure shows a readable message and leaves no file behind.
+        cx.update(|window, cx| {
+            view.update(cx, |this, cx| {
+                let target = PathBuf::from("/nonexistent-parket-dir/out.csv");
+                this.start_export(ExportFormat::Csv, target, window, cx)
+            })
+        });
+        settle_export(&view, cx);
+        view.read_with(cx, |this, _| match &this.export {
+            Some(ExportStatus::Failed(message)) => assert_eq!(
+                message,
+                "Не удалось экспортировать: папка для сохранения не найдена"
+            ),
+            _ => panic!("should fail"),
+        });
+    }
+
+    #[gpui_kit::test]
+    fn closing_during_export_asks(cx: &mut TestAppContext) {
+        setup(cx);
+        let dir = tempfile::tempdir().unwrap();
+        let path = write_file(dir.path(), 3_000_000);
+        let (view, cx) = open(cx, path);
+        cx.run_until_parked();
+        let handle = cx.window_handle();
+
+        let target = dir.path().join("big.csv");
+        let start = target.clone();
+        cx.update(|window, cx| {
+            view.update(cx, |this, cx| {
+                this.start_export(ExportFormat::Xlsx, start, window, cx)
+            })
+        });
+        cx.run_until_parked();
+        assert!(view.read_with(cx, |this, _| this.export_running()));
+
+        // Ctrl+W asks instead of closing.
+        cx.dispatch_action(CloseWindow);
+        cx.run_until_parked();
+        assert!(cx.windows().contains(&handle));
+        assert!(cx.update(|window, cx| window.has_active_dialog(cx)));
+
+        // «Остановить и закрыть»: the export stops, its file is removed,
+        // then the window closes.
+        cx.update(|window, cx| view.update(cx, |this, cx| this.stop_and_close(window, cx)));
+        for _ in 0..2000 {
+            cx.executor().advance_clock(Duration::from_millis(20));
+            cx.run_until_parked();
+            if !cx.windows().contains(&handle) {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert!(!cx.windows().contains(&handle));
+        let left: Vec<_> = std::fs::read_dir(dir.path())
+            .unwrap()
+            .map(|e| e.unwrap().file_name())
+            .collect();
+        assert_eq!(left, vec![std::ffi::OsString::from("t.parquet")]);
     }
 
     #[gpui_kit::test]
