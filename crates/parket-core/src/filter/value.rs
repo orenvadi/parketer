@@ -32,7 +32,7 @@ impl ValueError {
                 "Введите число, например 42 или -7",
                 "Enter a number, e.g. 42 or -7",
             ),
-            ValueError::Boolean => lang.pick("Введите «да» или «нет»", "Enter “yes” or “no”"),
+            ValueError::Boolean => lang.pick("Введите true или false", "Enter true or false"),
             ValueError::Date => lang.pick("Введите дату: ГГГГ-ММ-ДД", "Enter a date: YYYY-MM-DD"),
             ValueError::DateTime => lang.pick(
                 "Введите дату: ГГГГ-ММ-ДД или ГГГГ-ММ-ДД ЧЧ:ММ:СС",

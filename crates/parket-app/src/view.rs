@@ -1905,7 +1905,7 @@ mod tests {
     use std::fs::File;
     use std::sync::Arc as StdArc;
 
-    use arrow::array::{ArrayRef, Int64Array, RecordBatch, StringArray};
+    use arrow::array::{ArrayRef, BooleanArray, Int64Array, RecordBatch, StringArray};
     use gpui_kit::{TestAppContext, VisualTestContext};
     use parquet::arrow::ArrowWriter;
 
@@ -2128,6 +2128,47 @@ mod tests {
         cx.simulate_keystrokes("escape");
         cx.run_until_parked();
         assert!(viewer(&view, cx, |v, _| v.editor.is_none() && v.filters.is_empty()));
+    }
+
+    #[gpui_kit::test]
+    fn boolean_filter_uses_true_false(cx: &mut TestAppContext) {
+        setup(cx);
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("b.parquet");
+        let flags = BooleanArray::from(vec![Some(true), Some(false), None, Some(true)]);
+        let batch = RecordBatch::try_from_iter([("paid", StdArc::new(flags) as ArrayRef)]).unwrap();
+        let mut writer =
+            ArrowWriter::try_new(File::create(&path).unwrap(), batch.schema(), None).unwrap();
+        writer.write(&batch).unwrap();
+        writer.close().unwrap();
+        let (view, cx) = open(cx, path);
+        cx.run_until_parked();
+
+        cx.dispatch_action(AddFilter);
+        cx.run_until_parked();
+        let (uses_flag, value) = viewer(&view, cx, |v, cx| {
+            let e = v.editor.as_ref().unwrap();
+            (e.uses_flag(cx), e.condition(cx).value)
+        });
+        assert!(uses_flag);
+        assert_eq!(value, "true");
+        cx.update(|window, cx| view.update(cx, |this, cx| this.apply_filter_editor(window, cx)));
+        settle(&view, cx);
+        viewer(&view, cx, |v, _| {
+            assert_eq!(v.pager.total_rows, 2);
+            let chip = filters::chip_text(v.file.schema(), &v.filters[0], parket_core::Lang::Ru);
+            assert_eq!(chip, "paid = true");
+        });
+
+        // "да" typed elsewhere is still understood, shown as true.
+        let c = Condition::new(0, parket_core::Op::Eq, "да");
+        cx.update(|window, cx| view.update(cx, |this, cx| this.run_filters(vec![c], window, cx)));
+        settle(&view, cx);
+        viewer(&view, cx, |v, _| {
+            assert_eq!(v.pager.total_rows, 2);
+            let chip = filters::chip_text(v.file.schema(), &v.filters[0], parket_core::Lang::Ru);
+            assert_eq!(chip, "paid = true");
+        });
     }
 
     #[gpui_kit::test]

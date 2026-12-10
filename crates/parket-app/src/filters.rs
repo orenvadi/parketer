@@ -55,6 +55,7 @@ pub fn placeholder(category: TypeCategory) -> &'static str {
         TypeCategory::Date => t(T::HintDate),
         TypeCategory::Timestamp => t(T::HintDateTime),
         TypeCategory::Time => t(T::HintTime),
+        TypeCategory::Boolean => "true / false",
         _ => t(T::HintNumber),
     }
 }
@@ -67,7 +68,12 @@ pub fn chip_text(schema: &Schema, c: &Condition, lang: Lang) -> String {
         return format!("{name} {op}");
     }
     if category(schema, c.column) == TypeCategory::Boolean {
-        return format!("{name} {op} {}", c.value);
+        // true / false in every language; "да" / "нет" are accepted as input.
+        let value = match parket_core::filter::parse_bool(&c.value) {
+            Ok(b) => b.to_string(),
+            Err(_) => c.value.clone(),
+        };
+        return format!("{name} {op} {value}");
     }
     format!("{name} {op} «{}»", c.value)
 }
@@ -78,7 +84,7 @@ pub struct FilterEditor {
     pub column: ChoiceSelect,
     pub op: ChoiceSelect,
     pub value: Entity<InputState>,
-    /// "да" / "нет" for boolean columns.
+    /// `true` / `false` for boolean columns, the same in every language.
     pub flag: ChoiceSelect,
     /// What is wrong with the value, if anything.
     pub error: Option<&'static str>,
@@ -111,11 +117,11 @@ impl FilterEditor {
         let flags = vec![
             Choice {
                 value: 1,
-                title: t(T::Yes).into(),
+                title: "true".into(),
             },
             Choice {
                 value: 0,
-                title: t(T::No).into(),
+                title: "false".into(),
             },
         ];
         let flag = cx.new(|cx| SelectState::new(flags, Some(IndexPath::new(0)), window, cx));
@@ -179,7 +185,7 @@ impl FilterEditor {
             String::new()
         } else if self.uses_flag(cx) {
             let yes = self.flag.read(cx).selected_value().copied().unwrap_or(1) == 1;
-            t(if yes { T::Yes } else { T::No }).to_string()
+            (if yes { "true" } else { "false" }).to_string()
         } else {
             self.value.read(cx).value().to_string()
         };

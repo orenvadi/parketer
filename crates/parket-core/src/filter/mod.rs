@@ -31,6 +31,11 @@ use arrow::datatypes::{DataType, SchemaRef};
 pub use scan::{FilterScan, ScanProgress};
 pub use value::ValueError;
 
+/// Reads a typed boolean: `true`/`false` (also `да`/`нет`, `1`/`0`, `yes`/`no`).
+pub fn parse_bool(text: &str) -> Result<bool, ValueError> {
+    value::parse_bool(text)
+}
+
 use crate::types::TypeCategory;
 use crate::{Lang, ParketError};
 

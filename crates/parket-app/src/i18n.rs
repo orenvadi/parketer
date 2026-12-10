@@ -104,8 +104,6 @@ texts! {
     CancelScan => "Отменить", "Cancel";
     NothingFound => "Ничего не найдено", "Nothing found";
     FilterFailed => "Не удалось применить фильтр", "Could not apply the filter";
-    Yes => "да", "yes";
-    No => "нет", "no";
     HintText => "текст", "text";
     SearchColumn => "Найти колонку", "Find a column";
     HintNumber => "число", "number";
