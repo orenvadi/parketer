@@ -47,4 +47,15 @@ dbg_macro = "deny"
 opt-level = 2
 
 [profile.release]
-debug = "line-tables-only"
+# No debug info and no symbol table: 64 MiB instead of 440 MiB, the same
+# build time. Panic messages still name the file and line.
+debug = false
+strip = true
+
+# The build that is shipped (AppImage): whole-program optimisation makes the
+# binary 51 MiB and takes about twice as long to build.
+# `cargo build --profile dist -p parket-app` -> target/dist/parket
+[profile.dist]
+inherits = "release"
+lto = "fat"
+codegen-units = 1

@@ -37,6 +37,11 @@ just run
 cargo run --release -p parket-app
 ```
 
+Размер бинаря: `target/release/parket` — около 64 МиБ (без отладочной
+информации и символов). Для поставки есть профиль `dist` с LTO:
+`cargo build --profile dist -p parket-app` → `target/dist/parket`, около 51 МиБ
+(сборка примерно вдвое дольше).
+
 Можно сразу передать файлы: `parket a.parquet b.parquet` (каждый в своём окне).
 
 - Открыть файл: кнопка «Открыть файл», Ctrl+O (системный диалог через
