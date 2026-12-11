@@ -2,3 +2,4 @@
 # Generated test data must never land in git.
 *.parquet
 /parket-testdata/
+/dist/

@@ -10,5 +10,6 @@ Icon=parket
 Terminal=false
 Categories=Office;Viewer;
 MimeType=application/vnd.apache.parquet;application/x-parquet;
-Keywords=parquet;arrow;csv;excel;table;data;
+Keywords=parquet;arrow;csv;excel;json;table;data;
 StartupWMClass=parket
+X-AppImage-Version=1.0.0

@@ -5,7 +5,10 @@
 Готово: **этап 0** (каркас, генератор тестовых файлов), **этап 1 «Ядро чтения»**
 (`parket-core`, CLI `parket-inspect`), **этап 2 «Окно просмотра»**, **этап 3
 «Фильтры»**, **этап 4 «Экспорт»** (CSV, Excel, JSON) и **этап 5 «Настройки и
-полировка»** (язык, тема, горячие клавиши, «О программе», иконка).
+полировка»** (язык, тема, горячие клавиши, «О программе», иконка) и **этап 6
+«Сборка и выпуск 1.0»** (AppImage, установка для пользователя). Изменения — в
+[CHANGELOG.md](CHANGELOG.md), ручная проверка перед выпуском —
+[docs/release-checklist.md](docs/release-checklist.md).
 
 ## Структура
 
@@ -16,10 +19,68 @@
 | `tools/gen-testdata`  | Генератор тестовых Parquet-файлов (arrow / parquet 60.2)         |
 | `tools/parket-inspect`| CLI для ручной проверки ядра: сведения, схема, страница, замеры  |
 | `tools/gen-icon`      | Рисует иконку (SVG) и PNG всех размеров в `assets/icons/`        |
-| `assets/`             | Иконка (`icons/parket.svg`, `parket-small.svg`, PNG 16–512) и `parket.desktop` |
+| `assets/`             | Иконка (`icons/parket.svg`, `parket-small.svg`, PNG 16–512), `parket.desktop`, тип файла `parket-mime.xml` |
+| `tools/package`       | Сборка AppImage (`appimage.sh`, `Dockerfile` Ubuntu 22.04) и установка для пользователя (`install-desktop.sh`) |
+| `docs/`               | Чек-лист выпуска                                                 |
 | `justfile`            | Команды сборки, запуска и проверки                               |
 
-## Требования
+## Установка (AppImage)
+
+Parket 1.0 выходит для Linux x86_64 одним файлом
+`Parket-1.0.0-x86_64.AppImage`:
+
+```sh
+chmod +x Parket-1.0.0-x86_64.AppImage
+./Parket-1.0.0-x86_64.AppImage [файл.parquet ...]
+```
+
+Чтобы Parket появился в меню приложений и в «Открыть с помощью» для
+`.parquet` (приложением по умолчанию он не становится), из папки проекта:
+
+```sh
+just install-desktop              # последний dist/Parket-*.AppImage
+just install-desktop путь/к/Parket-1.0.0-x86_64.AppImage
+just uninstall-desktop            # убрать (настройки остаются)
+```
+
+Ставится только для текущего пользователя: `~/Applications/Parket.AppImage`,
+`~/.local/share/applications/parket.desktop`, иконки в
+`~/.local/share/icons/hicolor`, тип файла Parquet в `~/.local/share/mime`.
+
+**Системные требования.** glibc 2.35 и новее (Ubuntu 22.04, Debian 12,
+Fedora 36 и новее, Arch). Библиотеки берутся из системы, в AppImage их нет:
+
+| Библиотека | Ubuntu / Debian | Arch |
+| --- | --- | --- |
+| Vulkan-загрузчик и драйвер видеокарты | `libvulkan1 mesa-vulkan-drivers` (или драйвер NVIDIA) | `vulkan-icd-loader` + `vulkan-radeon` / `vulkan-intel` / `nvidia-utils` |
+| xkbcommon | `libxkbcommon0 libxkbcommon-x11-0` | `libxkbcommon libxkbcommon-x11` |
+| Wayland (сеанс Wayland) | `libwayland-client0` | `wayland` |
+| X11 (сеанс X11) | `libxcb1` | `libxcb` |
+
+Для диалогов открытия и сохранения и системной темы нужен
+`xdg-desktop-portal` (есть в любом современном окружении).
+
+**Ограничения 1.0.** Только Linux x86_64 (Windows и macOS — позже).
+Приложение не подписано. Работает полностью офлайн: без телеметрии,
+автообновлений и сетевых запросов.
+
+### Сборка AppImage
+
+```sh
+just appimage            # в контейнере Ubuntu 22.04 (docker): glibc не выше 2.35
+just appimage --native   # на этой машине: AppImage потребует её версию glibc
+```
+
+`tools/package/appimage.sh` собирает бинарь профилем `dist` (LTO), складывает
+AppDir (`target/appimage/Parket.AppDir`: бинарь, `parket.desktop`, иконки
+hicolor 16–512 и SVG, тип файла, `AppRun`) и упаковывает его appimagetool со
+сжатием zstd. appimagetool 1.9.1 и среда запуска AppImage скачиваются один раз в
+`~/.cache/parket-tools` и проверяются по SHA-256. Контейнер описан в
+`tools/package/Dockerfile`; для него нужен запущенный docker
+(`sudo systemctl start docker`). `--appdir-only` останавливается на AppDir —
+его можно запустить как `target/appimage/Parket.AppDir/AppRun`.
+
+## Требования для разработки
 
 - Rust 1.85+ (edition 2024); проверено на 1.100.1.
 - Linux x86_64, Wayland или X11. Для сборки GPUI нужны системные библиотеки:
@@ -97,7 +158,8 @@ cargo run -p gen-icon    # пишет assets/icons/parket.svg, parket-small.svg,
 16 и 32 px рисуются из упрощённого варианта (`parket-small.svg`: крупнее
 доски, сетка 2×2 толще), чтобы картинка читалась. Окно получает иконку через
 `app_id = "parket"` (Wayland берёт её из `parket.desktop` и темы иконок) и
-`WindowOptions.icon` (X11). Установка `.desktop` и иконок в систему — этап 6.
+`WindowOptions.icon` (X11). Под Wayland иконка появляется после
+`just install-desktop`.
 
 ### Фильтры
 

@@ -29,7 +29,7 @@ pub fn window_icon() -> Option<Arc<image::RgbaImage>> {
         .map(|icon| Arc::new(icon.to_rgba8()))
 }
 
-/// "v0.1.0".
+/// "v1.0.0".
 pub fn version() -> String {
     format!("v{}", env!("CARGO_PKG_VERSION"))
 }

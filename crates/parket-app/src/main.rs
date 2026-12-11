@@ -17,6 +17,28 @@ mod windows;
 use std::path::PathBuf;
 
 fn main() {
+    // Answered without opening a window (also works without a display).
+    for arg in std::env::args().skip(1) {
+        match arg.as_str() {
+            "--version" | "-V" => {
+                println!("{} {}", parket_core::APP_NAME, env!("CARGO_PKG_VERSION"));
+                return;
+            }
+            "--help" | "-h" => {
+                println!(
+                    "{name} {version}: a viewer for Parquet files of any size\n\n\
+                     Usage: parket [FILE.parquet ...]\n\n\
+                     Each file opens in its own window.\n\n\
+                     Options:\n  -h, --help     Print this help\n  -V, --version  Print the version",
+                    name = parket_core::APP_NAME,
+                    version = env!("CARGO_PKG_VERSION"),
+                );
+                return;
+            }
+            _ => {}
+        }
+    }
+
     // Every non-flag argument is a file to open, each in its own window.
     let paths: Vec<PathBuf> = std::env::args_os()
         .skip(1)

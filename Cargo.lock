@@ -2446,7 +2446,7 @@ dependencies = [
 
 [[package]]
 name = "gen-icon"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "anyhow",
  "resvg",
@@ -2454,7 +2454,7 @@ dependencies = [
 
 [[package]]
 name = "gen-testdata"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "anyhow",
  "arrow",
@@ -5637,7 +5637,7 @@ dependencies = [
 
 [[package]]
 name = "parket-app"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "arrow",
  "chrono",
@@ -5652,7 +5652,7 @@ dependencies = [
 
 [[package]]
 name = "parket-core"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "arrow",
  "base64 0.22.1",
@@ -5667,7 +5667,7 @@ dependencies = [
 
 [[package]]
 name = "parket-inspect"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "clap",
  "parket-core",

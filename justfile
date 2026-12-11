@@ -25,3 +25,15 @@ fmt:
 # Inspect a Parquet file: `just inspect info FILE`, `just inspect page FILE 3`, `just inspect bench FILE`.
 inspect *ARGS:
     cargo run --release -q -p parket-inspect -- {{ARGS}}
+
+# Build dist/Parket-<version>-x86_64.AppImage (in Ubuntu 22.04 via docker; --native: here).
+appimage *ARGS:
+    tools/package/appimage.sh {{ARGS}}
+
+# Install the AppImage for this user (~/Applications, menu, icons, "Open with" for .parquet).
+install-desktop *APPIMAGE:
+    tools/package/install-desktop.sh {{APPIMAGE}}
+
+# Remove what install-desktop put in place (settings are kept).
+uninstall-desktop:
+    tools/package/install-desktop.sh --uninstall
