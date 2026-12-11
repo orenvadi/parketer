@@ -1,14 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Windows installer for Parket (WiX v6): Program Files\Parket, a Start menu
-  shortcut and "Open with" for .parquet. Built by tools/package/msi.sh:
+  Windows installer for Parket (WiX v6), for the current user only: no
+  administrator rights. Installs to %LOCALAPPDATA%\Programs\Parket, adds a
+  Start menu shortcut and "Open with" for .parquet. Built by
+  tools/package/msi.sh:
     wix build -arch x64 -d Version=1.0.0 -d ExePath=... -d IconPath=... parket.wxs
   The UpgradeCode must never change: it lets a new version replace the old.
 -->
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
   <Package Name="Parket" Manufacturer="Parket" Version="$(Version)"
            UpgradeCode="7C0F2E4B-3A9D-4E61-9B5C-2D8F1A6E3C47"
-           Scope="perMachine" Compressed="yes">
+           Scope="perUser" Compressed="yes">
     <MajorUpgrade DowngradeErrorMessage="A newer version of Parket is already installed." />
     <MediaTemplate EmbedCab="yes" />
 
@@ -16,25 +18,36 @@
     <Property Id="ARPPRODUCTICON" Value="ParketIcon" />
 
     <StandardDirectory Id="ProgramMenuFolder" />
-    <StandardDirectory Id="ProgramFiles64Folder">
-      <Directory Id="INSTALLFOLDER" Name="Parket">
-        <Component Id="ParketExe">
-          <File Id="ParketExe" Source="$(ExePath)" Name="parket.exe" KeyPath="yes">
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="ProgramsFolder" Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="Parket">
+          <!-- Files in the user profile need an HKCU key as the key path. -->
+          <Component Id="ParketExe">
+            <File Id="ParketExe" Source="$(ExePath)" Name="parket.exe" />
+            <RegistryValue Root="HKCU" Key="Software\Parket" Name="exe"
+                           Type="integer" Value="1" KeyPath="yes" />
+            <RemoveFolder Id="RemoveInstallFolder" Directory="INSTALLFOLDER" On="uninstall" />
+            <RemoveFolder Id="RemoveProgramsFolder" Directory="ProgramsFolder" On="uninstall" />
+            <ProgId Id="Parket.ParquetFile" Description="Parquet file" Icon="ParketExe" IconIndex="0">
+              <Extension Id="parquet">
+                <Verb Id="open" Command="Open" TargetFile="ParketExe" Argument="&quot;%1&quot;" />
+              </Extension>
+            </ProgId>
+          </Component>
+          <Component Id="StartMenuShortcut">
             <Shortcut Id="StartMenuShortcut" Directory="ProgramMenuFolder" Name="Parket"
                       Description="View and export Parquet files of any size"
-                      WorkingDirectory="INSTALLFOLDER" Icon="ParketIcon" Advertise="yes" />
-          </File>
-          <ProgId Id="Parket.ParquetFile" Description="Parquet file" Icon="ParketIcon" Advertise="yes">
-            <Extension Id="parquet">
-              <Verb Id="open" Command="Open" Argument="&quot;%1&quot;" />
-            </Extension>
-          </ProgId>
-        </Component>
+                      Target="[#ParketExe]" WorkingDirectory="INSTALLFOLDER" />
+            <RegistryValue Root="HKCU" Key="Software\Parket" Name="shortcut"
+                           Type="integer" Value="1" KeyPath="yes" />
+          </Component>
+        </Directory>
       </Directory>
     </StandardDirectory>
 
     <Feature Id="Main">
       <ComponentRef Id="ParketExe" />
+      <ComponentRef Id="StartMenuShortcut" />
     </Feature>
   </Package>
 </Wix>

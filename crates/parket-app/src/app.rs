@@ -80,10 +80,15 @@ pub fn open_window(path: Option<PathBuf>, cx: &mut App) {
     gpui_kit::open_window(
         WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds)),
+            // Linux draws its own bar where the compositor asks for it
+            // (titlebar.rs); Windows and macOS keep the system's title bar
+            // with its own buttons.
             titlebar: Some(TitlebarOptions {
                 title: Some(parket_core::APP_NAME.into()),
+                appears_transparent: cfg!(target_os = "linux"),
                 ..TitleBar::title_bar_options()
             }),
+            app_owns_titlebar_drag: cfg!(target_os = "linux"),
             window_decorations: Some(titlebar::requested()),
             // Wayland takes the icon from parket.desktop by this id; X11 from `icon`.
             app_id: Some("parket".into()),

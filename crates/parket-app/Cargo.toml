@@ -18,6 +18,10 @@ serde_json.workspace = true
 # The window icon type of GPUI (`image::RgbaImage`); same version as GPUI uses.
 image = { version = "0.25", default-features = false, features = ["png"] }
 
+# The icon of parket.exe (resource 1, which GPUI also takes for its windows).
+[target.'cfg(windows)'.build-dependencies]
+winresource = "0.1"
+
 [dev-dependencies]
 tempfile.workspace = true
 gpui-kit = { workspace = true, features = ["test-support"] }
