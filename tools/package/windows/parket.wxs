@@ -22,7 +22,7 @@
       <Directory Id="ProgramsFolder" Name="Programs">
         <Directory Id="INSTALLFOLDER" Name="Parket">
           <!-- Files in the user profile need an HKCU key as the key path. -->
-          <Component Id="ParketExe">
+          <Component Id="ParketExe" Guid="3E9B6C21-8F4A-4D7E-A512-6C0D9B2E7F18">
             <File Id="ParketExe" Source="$(ExePath)" Name="parket.exe" />
             <RegistryValue Root="HKCU" Key="Software\Parket" Name="exe"
                            Type="integer" Value="1" KeyPath="yes" />
@@ -34,7 +34,7 @@
               </Extension>
             </ProgId>
           </Component>
-          <Component Id="StartMenuShortcut">
+          <Component Id="StartMenuShortcut" Guid="B54D2A97-1C6E-4F03-8E9A-7D21F4C6A0B3">
             <Shortcut Id="StartMenuShortcut" Directory="ProgramMenuFolder" Name="Parket"
                       Description="View and export Parquet files of any size"
                       Target="[#ParketExe]" WorkingDirectory="INSTALLFOLDER" />
