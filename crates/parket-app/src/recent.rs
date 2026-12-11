@@ -68,12 +68,17 @@ pub fn default_path() -> Option<PathBuf> {
     config_file("recent.json")
 }
 
-/// `$XDG_CONFIG_HOME/parket/<name>`, or `~/.config/parket/<name>`.
+/// `$XDG_CONFIG_HOME/parket/<name>`, or `~/.config/parket/<name>`;
+/// on Windows `%APPDATA%\parket\<name>`.
 pub fn config_file(name: &str) -> Option<PathBuf> {
-    let base = std::env::var_os("XDG_CONFIG_HOME")
-        .filter(|v| !v.is_empty())
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))?;
+    let var = |key: &str| std::env::var_os(key).filter(|v| !v.is_empty());
+    let base = var("XDG_CONFIG_HOME").map(PathBuf::from).or_else(|| {
+        if cfg!(windows) {
+            var("APPDATA").map(PathBuf::from)
+        } else {
+            var("HOME").map(|h| PathBuf::from(h).join(".config"))
+        }
+    })?;
     Some(base.join("parket").join(name))
 }
 

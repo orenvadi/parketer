@@ -1,0 +1,92 @@
+# Installers for Linux (AppImage), Windows (.msi) and macOS (.dmg, Apple Silicon).
+#
+# A tag v* builds all three and puts them in a draft GitHub Release.
+# A push that changes the packaging builds them too, as workflow artifacts only.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+    # Branch pushes only when the packaging changes (paths do not apply to tags).
+    branches: ["**"]
+    paths:
+      - .github/workflows/release.yml
+      - tools/package/**
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_VERSION: 1.100.1
+
+jobs:
+  linux:
+    runs-on: ubuntu-22.04 # glibc 2.35, as in tools/package/Dockerfile
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
+      - name: System libraries for GPUI
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libx11-xcb-dev \
+            libwayland-dev libfontconfig-dev libfreetype-dev libvulkan-dev \
+            libssl-dev libzstd-dev file
+      - uses: Swatinem/rust-cache@v2
+      - run: tools/package/appimage.sh --native
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: dist/*.AppImage
+          if-no-files-found: error
+
+  windows:
+    runs-on: windows-2022
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
+      - uses: Swatinem/rust-cache@v2
+      - run: dotnet tool install --global wix --version 6.0.2
+      - run: tools/package/msi.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: dist/*.msi
+          if-no-files-found: error
+
+  macos:
+    runs-on: macos-15 # Apple Silicon
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_VERSION }}
+      - uses: Swatinem/rust-cache@v2
+      - run: tools/package/dmg.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: dist/*.dmg
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [linux, windows, macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          files: dist/*

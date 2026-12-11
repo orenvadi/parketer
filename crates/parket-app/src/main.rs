@@ -1,5 +1,8 @@
 //! Parket desktop application: a viewer for Parquet files of any size.
 
+// Release builds on Windows open no console window next to the app.
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+
 mod actions;
 mod app;
 mod export;
