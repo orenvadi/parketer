@@ -1,5 +1,5 @@
 /target
 # Generated test data must never land in git.
 *.parquet
-/parket-testdata/
+/parketer-testdata/
 /dist/

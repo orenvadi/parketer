@@ -1,4 +1,4 @@
-//! Draws the Parket icon and renders it to PNG.
+//! Draws the Parketer icon and renders it to PNG.
 //!
 //! The icon is a rounded square of herringbone parquet in warm wood tones
 //! with dark seams, and a white table card with a green header and a grey
@@ -7,7 +7,7 @@
 //! lines, so that the picture stays readable.
 //!
 //! Usage: `cargo run -p gen-icon [-- OUT_DIR]` (default `assets/icons`).
-//! Writes `parket.svg`, `parket-small.svg` and `parket-<size>.png`.
+//! Writes `parketer.svg`, `parketer-small.svg` and `parketer-<size>.png`.
 
 use std::fmt::Write as _;
 use std::path::PathBuf;
@@ -194,11 +194,11 @@ fn main() -> Result<()> {
     std::fs::create_dir_all(&out)?;
     let full = icon(&FULL);
     let small = icon(&SMALL);
-    std::fs::write(out.join("parket.svg"), &full)?;
-    std::fs::write(out.join("parket-small.svg"), &small)?;
+    std::fs::write(out.join("parketer.svg"), &full)?;
+    std::fs::write(out.join("parketer-small.svg"), &small)?;
     for size in SIZES {
         let svg = if size <= SMALL_UP_TO { &small } else { &full };
-        let path = out.join(format!("parket-{size}.png"));
+        let path = out.join(format!("parketer-{size}.png"));
         render(svg, size)?
             .save_png(&path)
             .with_context(|| format!("writing {}", path.display()))?;

@@ -1,4 +1,4 @@
-# Parket: local commands. Run `just` to see the list.
+# Parketer: local commands. Run `just` to see the list.
 
 default:
     @just --list
@@ -12,9 +12,9 @@ check:
 
 # Run the desktop application (release build for smooth scrolling).
 run *ARGS:
-    cargo run --release -p parket-app -- {{ARGS}}
+    cargo run --release -p parketer-app -- {{ARGS}}
 
-# Generate test data into ~/parket-testdata (e.g. `just testdata --size 5GB`).
+# Generate test data into ~/parketer-testdata (e.g. `just testdata --size 5GB`).
 testdata *ARGS:
     cargo run --release -p gen-testdata -- {{ARGS}}
 
@@ -24,9 +24,9 @@ fmt:
 
 # Inspect a Parquet file: `just inspect info FILE`, `just inspect page FILE 3`, `just inspect bench FILE`.
 inspect *ARGS:
-    cargo run --release -q -p parket-inspect -- {{ARGS}}
+    cargo run --release -q -p parketer-inspect -- {{ARGS}}
 
-# Build dist/Parket-<version>-x86_64.AppImage (in Ubuntu 22.04 via docker; --native: here).
+# Build dist/parketer-<version>-linux-x86_64.AppImage (in Ubuntu 22.04 via docker; --native: here).
 appimage *ARGS:
     tools/package/appimage.sh {{ARGS}}
 

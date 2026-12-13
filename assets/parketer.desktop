@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=Parketer
+GenericName=Parquet Viewer
+GenericName[ru]=Просмотр Parquet
+Comment=View and export Parquet files of any size
+Comment[ru]=Просмотр и экспорт Parquet-файлов любого размера
+Exec=parketer %F
+Icon=parketer
+Terminal=false
+Categories=Office;Viewer;
+MimeType=application/vnd.apache.parquet;application/x-parquet;
+Keywords=parquet;arrow;csv;excel;json;table;data;
+StartupWMClass=parketer
+X-AppImage-Version=1.1.0

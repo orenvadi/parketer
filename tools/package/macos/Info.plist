@@ -2,11 +2,11 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <key>CFBundleName</key><string>Parket</string>
-    <key>CFBundleDisplayName</key><string>Parket</string>
-    <key>CFBundleIdentifier</key><string>app.parket.Parket</string>
-    <key>CFBundleExecutable</key><string>parket</string>
-    <key>CFBundleIconFile</key><string>parket</string>
+    <key>CFBundleName</key><string>Parketer</string>
+    <key>CFBundleDisplayName</key><string>Parketer</string>
+    <key>CFBundleIdentifier</key><string>app.parketer.Parketer</string>
+    <key>CFBundleExecutable</key><string>parketer</string>
+    <key>CFBundleIconFile</key><string>parketer</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>@VERSION@</string>
     <key>CFBundleVersion</key><string>@VERSION@</string>

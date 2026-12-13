@@ -1,0 +1,17 @@
+[package]
+name = "parketer-inspect"
+description = "Command-line check of parketer-core: file info, schema, pages, timings."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[dependencies]
+parketer-core.workspace = true
+clap.workspace = true
+
+[lints]
+workspace = true

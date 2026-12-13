@@ -1,20 +1,24 @@
 [workspace]
 resolver = "3"
 members = [
-    "crates/parket-core",
-    "crates/parket-app",
+    "crates/parketer-core",
+    "crates/parketer-app",
     "tools/gen-testdata",
-    "tools/parket-inspect",
+    "tools/parketer-inspect",
     "tools/gen-icon",
 ]
 
 [workspace.package]
-version = "1.0.0"
+version = "1.1.0"
 edition = "2024"
 publish = false
+license = "MIT OR Apache-2.0"
+authors = ["Nursultan Baktybekov <https://github.com/orenvadi>"]
+repository = "https://github.com/orenvadi/parketer"
+homepage = "https://orenvadi.github.io/parketer/"
 
 [workspace.dependencies]
-parket-core = { path = "crates/parket-core" }
+parketer-core = { path = "crates/parketer-core" }
 # GPUI Kit pins the matching GPUI (gpui-pre =0.3.16); the app never lists gpui itself.
 gpui-kit = "0.13.0"
 arrow = { version = "60.2.0", default-features = false, features = ["chrono-tz"] }
@@ -54,7 +58,7 @@ strip = true
 
 # The build that is shipped (AppImage): whole-program optimisation makes the
 # binary 51 MiB and takes about twice as long to build.
-# `cargo build --profile dist -p parket-app` -> target/dist/parket
+# `cargo build --profile dist -p parketer-app` -> target/dist/parketer
 [profile.dist]
 inherits = "release"
 lto = "fat"

@@ -1,4 +1,4 @@
-//! Deterministic synthetic rows covering every column type Parket must show.
+//! Deterministic synthetic rows covering every column type Parketer must show.
 
 use std::sync::Arc;
 

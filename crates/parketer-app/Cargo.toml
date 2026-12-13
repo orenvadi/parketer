@@ -1,0 +1,36 @@
+[package]
+name = "parketer-app"
+description = "Parketer desktop application (gpui + gpui-kit)."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[[bin]]
+name = "parketer"
+path = "src/main.rs"
+
+[dependencies]
+parketer-core.workspace = true
+gpui-kit.workspace = true
+chrono = { workspace = true, features = ["clock"] }
+serde = { version = "1", features = ["derive"] }
+serde_json.workspace = true
+# The window icon type of GPUI (`image::RgbaImage`); same version as GPUI uses.
+image = { version = "0.25", default-features = false, features = ["png"] }
+
+# The icon of parketer.exe (resource 1, which GPUI also takes for its windows).
+[target.'cfg(windows)'.build-dependencies]
+winresource = "0.1"
+
+[dev-dependencies]
+tempfile.workspace = true
+gpui-kit = { workspace = true, features = ["test-support"] }
+arrow.workspace = true
+parquet.workspace = true
+
+[lints]
+workspace = true

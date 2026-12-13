@@ -1,7 +1,7 @@
 # Build environment for the Linux release: Ubuntu 22.04, so that the binary
 # needs at most glibc 2.35 and runs on Ubuntu 22.04 and anything newer.
 #
-#   docker build -t parket-build tools/package
+#   docker build -t parketer-build tools/package
 #   (used by tools/package/appimage.sh)
 FROM ubuntu:22.04
 

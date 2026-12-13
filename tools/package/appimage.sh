@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Builds dist/Parket-<version>-x86_64.AppImage.
+# Builds dist/parketer-<version>-linux-x86_64.AppImage.
 #
 #   tools/package/appimage.sh            # build in Ubuntu 22.04 (docker): glibc <= 2.35
 #   tools/package/appimage.sh --native   # build on this machine: needs this glibc
-#   ... --appdir-only                    # stop after target/appimage/Parket.AppDir
+#   ... --appdir-only                    # stop after target/appimage/Parketer.AppDir
 #
 # The binary comes from the `dist` profile (fat LTO). appimagetool and the
-# AppImage runtime are downloaded once into ~/.cache/parket-tools and
+# AppImage runtime are downloaded once into ~/.cache/parketer-tools and
 # checked against the SHA-256 sums below; the squashfs is zstd-compressed.
 set -euo pipefail
 
@@ -28,8 +28,8 @@ done
 MAX_GLIBC=2.35
 
 VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
-OUT="dist/Parket-${VERSION}-x86_64.AppImage"
-TOOLS="${PARKET_TOOLS_DIR:-$HOME/.cache/parket-tools}"
+OUT="dist/parketer-${VERSION}-linux-x86_64.AppImage"
+TOOLS="${PARKETER_TOOLS_DIR:-$HOME/.cache/parketer-tools}"
 
 APPIMAGETOOL_URL=https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage
 APPIMAGETOOL_SHA=ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0
@@ -57,19 +57,19 @@ if [ "$MODE" = docker ]; then
     command -v docker >/dev/null || die "docker is not installed (or use --native)"
     docker info >/dev/null 2>&1 \
         || die "the docker daemon is not running: sudo systemctl start docker (or use --native)"
-    say "Build image parket-build:22.04"
-    docker build -q -t parket-build:22.04 tools/package >/dev/null
+    say "Build image parketer-build:22.04"
+    docker build -q -t parketer-build:22.04 tools/package >/dev/null
     say "cargo build --profile dist (Ubuntu 22.04)"
     mkdir -p "$HOME/.cargo/registry"
     docker run --rm -u "$(id -u):$(id -g)" \
         -v "$ROOT:/src" -v "$HOME/.cargo/registry:/opt/cargo/registry" \
         -e CARGO_TARGET_DIR=/src/target/ubuntu-22.04 -e HOME=/tmp \
-        parket-build:22.04 cargo build --locked --profile dist -p parket-app
-    BIN=target/ubuntu-22.04/dist/parket
+        parketer-build:22.04 cargo build --locked --profile dist -p parketer-app
+    BIN=target/ubuntu-22.04/dist/parketer
 else
     say "cargo build --profile dist (this machine)"
-    cargo build --locked --profile dist -p parket-app
-    BIN=target/dist/parket
+    cargo build --locked --profile dist -p parketer-app
+    BIN=target/dist/parketer
 fi
 
 GLIBC="$(objdump -T "$BIN" | grep -oE 'GLIBC_[0-9]+\.[0-9]+(\.[0-9]+)?' \
@@ -83,28 +83,28 @@ if [ "$(printf '%s\n%s\n' "$GLIBC" "$MAX_GLIBC" | sort -V | tail -1)" != "$MAX_G
 fi
 
 # ---- 2. AppDir ----------------------------------------------------------
-APPDIR=target/appimage/Parket.AppDir
+APPDIR=target/appimage/Parketer.AppDir
 say "Assemble $APPDIR"
 rm -rf "$APPDIR"
 mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/share/applications" \
     "$APPDIR/usr/share/mime/packages" "$APPDIR/usr/share/icons/hicolor/scalable/apps"
-install -m 755 "$BIN" "$APPDIR/usr/bin/parket"
-install -m 644 assets/parket.desktop "$APPDIR/usr/share/applications/parket.desktop"
-install -m 644 assets/parket-mime.xml "$APPDIR/usr/share/mime/packages/parket.xml"
+install -m 755 "$BIN" "$APPDIR/usr/bin/parketer"
+install -m 644 assets/parketer.desktop "$APPDIR/usr/share/applications/parketer.desktop"
+install -m 644 assets/parketer-mime.xml "$APPDIR/usr/share/mime/packages/parketer.xml"
 for size in 16 32 48 64 128 256 512; do
     dir="$APPDIR/usr/share/icons/hicolor/${size}x${size}/apps"
     mkdir -p "$dir"
-    install -m 644 "assets/icons/parket-$size.png" "$dir/parket.png"
+    install -m 644 "assets/icons/parketer-$size.png" "$dir/parketer.png"
 done
-install -m 644 assets/icons/parket.svg "$APPDIR/usr/share/icons/hicolor/scalable/apps/parket.svg"
+install -m 644 assets/icons/parketer.svg "$APPDIR/usr/share/icons/hicolor/scalable/apps/parketer.svg"
 # The AppImage spec: desktop file, icon and AppRun at the top.
-cp assets/parket.desktop "$APPDIR/parket.desktop"
-cp assets/icons/parket-256.png "$APPDIR/parket.png"
-ln -s parket.png "$APPDIR/.DirIcon"
+cp assets/parketer.desktop "$APPDIR/parketer.desktop"
+cp assets/icons/parketer-256.png "$APPDIR/parketer.png"
+ln -s parketer.png "$APPDIR/.DirIcon"
 cat > "$APPDIR/AppRun" <<'APPRUN'
 #!/bin/sh
 HERE="$(dirname "$(readlink -f "$0")")"
-exec "$HERE/usr/bin/parket" "$@"
+exec "$HERE/usr/bin/parketer" "$@"
 APPRUN
 chmod 755 "$APPDIR/AppRun"
 
