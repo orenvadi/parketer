@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parketer — быстрый просмотрщик Parquet</title>
+<meta name="description" content="Быстрый просмотрщик Parquet для компьютера. Файл на 10 ГБ открывается за 29 мс.">
+<meta property="og:title" content="Parketer">
+<meta property="og:description" content="Быстрый просмотрщик Parquet для компьютера. Файл на 10 ГБ открывается за 29 мс.">
+<meta property="og:image" content="https://orenvadi.github.io/parketer/assets/overview.png">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="alternate" hreflang="en" href="https://orenvadi.github.io/parketer/">
+<link rel="alternate" hreflang="ru" href="https://orenvadi.github.io/parketer/ru/">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#09090b}
+a{color:#93c5fd;text-decoration:none}a:hover{color:#bfdbfe}
+</style>
+</head>
+<body>
+<div style="background: #09090b; color: #e4e4e7; font-family: Inter, system-ui, sans-serif; min-height: 100vh">
+
+
+<header style="max-width: 1200px; margin: 0 auto; padding: 20px 32px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px">
+<a href="#top" style="display: flex; align-items: center; gap: 10px; color: #fafafa">
+<img src="../assets/icon.png" alt="" style="width: 32px; height: 32px">
+<span style="font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 20px">Parketer</span>
+</a>
+<nav style="display: flex; flex-wrap: wrap; align-items: center; gap: 28px; font-size: 15px">
+<a href="#features" style="color: #a1a1aa">Возможности</a>
+<a href="#performance" style="color: #a1a1aa">Замеры</a>
+<a href="#download" style="color: #a1a1aa">Скачать</a>
+<a href="../" aria-label="English version" style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #e4e4e7; border: 1px solid #27272a; border-radius: 8px; padding: 10px 12px">EN</a>
+<a href="https://github.com/orenvadi/parketer" style="display: flex; align-items: center; gap: 8px; color: #fafafa; border: 1px solid #27272a; border-radius: 8px; padding: 10px 14px">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.4c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.42-2.7 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z"/></svg>
+GitHub
+</a>
+</nav>
+</header>
+
+<!-- Hero -->
+<section id="top" style="max-width: 1200px; margin: 0 auto; padding: 72px 32px 48px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 24px">
+<div data-version style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #93c5fd; border: 1px solid #1e3a8a; background: #0b1530; border-radius: 999px; padding: 6px 14px">v1.1.0 · бесплатно, с открытым кодом</div>
+<h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: clamp(40px, 6vw, 72px); line-height: 1.05; letter-spacing: -0.02em; color: #fafafa; max-width: 900px">Parquet на 10&#160;ГБ? Откроется за&#160;<span style="color: #3b82f6">29&#160;мс</span>.</h1>
+<p style="margin: 0; font-size: 20px; line-height: 1.55; color: #a1a1aa; max-width: 680px">Parketer — быстрый просмотрщик Parquet для компьютера. Листайте, фильтруйте и выгружайте десятки миллионов строк, а памяти он займёт меньше, чем одна вкладка браузера.</p>
+<div style="display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 8px">
+<a id="hero-download" href="https://github.com/orenvadi/parketer/releases/latest" style="display: flex; align-items: center; gap: 10px; background: #2563eb; color: #ffffff; font-weight: 600; font-size: 16px; border-radius: 10px; padding: 15px 24px">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+<span>Скачать для macOS</span>
+</a>
+<a href="https://github.com/orenvadi/parketer" style="display: flex; align-items: center; gap: 10px; color: #fafafa; font-weight: 500; font-size: 16px; border: 1px solid #3f3f46; border-radius: 10px; padding: 15px 24px">Исходники на GitHub</a>
+</div>
+<div style="font-size: 14px; color: #a1a1aa">Для <a href="#download">macOS, Windows и Linux</a> · Apple Silicon · x64 · x86_64</div>
+</section>
+
+<!-- Screenshot -->
+<section style="max-width: 1200px; margin: 0 auto; padding: 0 32px 96px">
+<div style="border: 1px solid #27272a; border-radius: 14px; overflow: hidden; background: #000000; box-shadow: 0 40px 120px rgba(37, 99, 235, 0.18)">
+<img src="../assets/overview.png" alt="Parketer: открыт файл на 10 ГБ, 69,6 млн строк" style="display: block; width: 100%; height: auto">
+</div>
+</section>
+
+<!-- Stats -->
+<section style="border-top: 1px solid #18181b; border-bottom: 1px solid #18181b; background: #0c0c0f">
+<div style="max-width: 1200px; margin: 0 auto; padding: 48px 32px; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 32px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div style="font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 44px; color: #fafafa">29 мс</div>
+<div style="font-size: 15px; color: #a1a1aa">и на экране первые 1000 строк файла на 10 ГиБ</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div style="font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 44px; color: #fafafa">17 мс</div>
+<div style="font-size: 15px; color: #a1a1aa">на переход к любой из 69,6 млн строк</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div style="font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 44px; color: #fafafa">34 МиБ</div>
+<div style="font-size: 15px; color: #a1a1aa">памяти при просмотре, сколько бы ни весил файл</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div style="font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 44px; color: #fafafa">~12 МБ</div>
+<div style="font-size: 15px; color: #a1a1aa">весит установщик. Никаких JVM, Electron и Python.</div>
+</div>
+</div>
+</section>
+
+<!-- Features -->
+<section id="features" style="max-width: 1200px; margin: 0 auto; padding: 112px 32px 48px; display: flex; flex-direction: column; gap: 48px">
+<div style="display: flex; flex-direction: column; gap: 12px; max-width: 720px">
+<h2 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 40px; letter-spacing: -0.01em; color: #fafafa">Открывает то, на чём другие зависают</h2>
+<p style="margin: 0; font-size: 18px; line-height: 1.6; color: #a1a1aa">Parketer читает с диска только то, что видно на экране. Метаданные файла подсказывают, где лежит каждая строка, поэтому размер файла почти не влияет на скорость.</p>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px">
+<div style="background: #111114; border: 1px solid #27272a; border-radius: 14px; padding: 28px; display: flex; flex-direction: column; gap: 12px">
+<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+<h3 style="margin: 0; font-size: 19px; font-weight: 600; color: #fafafa">Размер не важен</h3>
+<p style="margin: 0; font-size: 15px; line-height: 1.6; color: #a1a1aa">Файл на 1 ГБ и на 10 ГБ открывается одинаково быстро. Страницы по 1000 строк, шапка с типами колонок всегда на виду, на любую страницу можно перейти по номеру.</p>
+</div>
+<div style="background: #111114; border: 1px solid #27272a; border-radius: 14px; padding: 28px; display: flex; flex-direction: column; gap: 12px">
+<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></svg>
+<h3 style="margin: 0; font-size: 19px; font-weight: 600; color: #fafafa">Фильтры по всему файлу</h3>
+<p style="margin: 0; font-size: 15px; line-height: 1.6; color: #a1a1aa">Сочетайте условия по любым колонкам. Первые совпадения появляются сразу, остальное ищется в фоне, а ненужные куски файла пропускаются по статистике.</p>
+</div>
+<div style="background: #111114; border: 1px solid #27272a; border-radius: 14px; padding: 28px; display: flex; flex-direction: column; gap: 12px">
+<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3h7v7"/><path d="M21 3 11 13"/><path d="M19 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/></svg>
+<h3 style="margin: 0; font-size: 19px; font-weight: 600; color: #fafafa">Экспорт в CSV, Excel и JSON</h3>
+<p style="margin: 0; font-size: 15px; line-height: 1.6; color: #a1a1aa">Выгружайте файл целиком: в фоне, с прогрессом и кнопкой отмены. Даже на 70 млн строк хватает 350 МиБ памяти.</p>
+</div>
+<div style="background: #111114; border: 1px solid #27272a; border-radius: 14px; padding: 28px; display: flex; flex-direction: column; gap: 12px">
+<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 18v3"/></svg>
+<h3 style="margin: 0; font-size: 19px; font-weight: 600; color: #fafafa">Нативное приложение</h3>
+<p style="margin: 0; font-size: 15px; line-height: 1.6; color: #a1a1aa">Написано на Rust, интерфейс рисует видеокарта. Прокрутка без рывков, лёгкий установщик, ничего не нужно доустанавливать.</p>
+</div>
+<div style="background: #111114; border: 1px solid #27272a; border-radius: 14px; padding: 28px; display: flex; flex-direction: column; gap: 12px">
+<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h10"/></svg>
+<h3 style="margin: 0; font-size: 19px; font-weight: 600; color: #fafafa">Справляется с реальными данными</h3>
+<p style="margin: 0; font-size: 15px; line-height: 1.6; color: #a1a1aa">Любые кодеки сжатия, вложенные структуры, списки и словари, decimal, время с часовыми поясами. Открываются и файлы без индекса страниц.</p>
+</div>
+<div style="background: #111114; border: 1px solid #27272a; border-radius: 14px; padding: 28px; display: flex; flex-direction: column; gap: 12px">
+<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a14 14 0 0 1 0 18"/><path d="M12 3a14 14 0 0 0 0 18"/><path d="M3 12h18"/></svg>
+<h3 style="margin: 0; font-size: 19px; font-weight: 600; color: #fafafa">Удобно с первых минут</h3>
+<p style="margin: 0; font-size: 15px; line-height: 1.6; color: #a1a1aa">Светлая и тёмная тема, русский и английский, горячие клавиши, недавние файлы. На любой системе Parketer есть в меню «Открыть с помощью» для .parquet.</p>
+</div>
+</div>
+</section>
+
+<!-- Second screenshot -->
+<section style="max-width: 1200px; margin: 0 auto; padding: 32px 32px 64px; display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 48px; align-items: center">
+<div style="display: flex; flex-direction: column; gap: 16px">
+<h2 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 34px; color: #fafafa">Открыли — и сразу читаете</h2>
+<p style="margin: 0; font-size: 17px; line-height: 1.6; color: #a1a1aa">Перетащите файл в окно, откройте из файлового менеджера или из терминала: <code style="font-family: 'JetBrains Mono', monospace; font-size: 15px; color: #e4e4e7; background: #18181b; border-radius: 6px; padding: 2px 6px">parketer data.parquet</code>. Каждый файл — в отдельном окне, схема слева от данных.</p>
+</div>
+<div style="border: 1px solid #27272a; border-radius: 12px; overflow: hidden">
+<img src="../assets/first-page.png" alt="Стартовое окно Parketer" style="display: block; width: 100%; height: auto">
+</div>
+</section>
+
+<!-- Performance -->
+<section id="performance" style="max-width: 1200px; margin: 0 auto; padding: 80px 32px; display: flex; flex-direction: column; gap: 32px">
+<div style="display: flex; flex-direction: column; gap: 12px; max-width: 720px">
+<h2 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 40px; color: #fafafa">Замеры</h2>
+<p style="margin: 0; font-size: 16px; line-height: 1.6; color: #a1a1aa">Release-сборка, NVMe-диск, файлы уже в кэше системы. Страница — 1000 строк по 15 колонок, каждое значение переводится в текст. «Случайная страница» — среднее и максимум по десяти случайным переходам.</p>
+</div>
+<div style="overflow-x: auto; border: 1px solid #27272a; border-radius: 12px">
+<table style="width: 100%; min-width: 760px; border-collapse: collapse; font-size: 15px">
+<thead>
+<tr style="background: #111114; color: #a1a1aa; text-align: left">
+<th style="padding: 14px 20px; font-weight: 500">Файл</th>
+<th style="padding: 14px 20px; font-weight: 500; text-align: right">Строк</th>
+<th style="padding: 14px 20px; font-weight: 500; text-align: right">Открытие</th>
+<th style="padding: 14px 20px; font-weight: 500; text-align: right">Первая страница</th>
+<th style="padding: 14px 20px; font-weight: 500; text-align: right">Случайная страница</th>
+<th style="padding: 14px 20px; font-weight: 500; text-align: right">Пик памяти</th>
+</tr>
+</thead>
+<tbody style="font-family: 'JetBrains Mono', monospace; font-size: 14px">
+<tr style="border-top: 1px solid #27272a"><td style="padding: 14px 20px; color: #fafafa">1 GiB</td><td style="padding: 14px 20px; text-align: right">7,0 млн</td><td style="padding: 14px 20px; text-align: right">1 мс</td><td style="padding: 14px 20px; text-align: right">20 мс</td><td style="padding: 14px 20px; text-align: right">19 / 26 мс</td><td style="padding: 14px 20px; text-align: right">29 МиБ</td></tr>
+<tr style="border-top: 1px solid #27272a"><td style="padding: 14px 20px; color: #fafafa">5 GiB</td><td style="padding: 14px 20px; text-align: right">34,8 млн</td><td style="padding: 14px 20px; text-align: right">3 мс</td><td style="padding: 14px 20px; text-align: right">16 мс</td><td style="padding: 14px 20px; text-align: right">18 / 22 мс</td><td style="padding: 14px 20px; text-align: right">30 МиБ</td></tr>
+<tr style="border-top: 1px solid #27272a; background: #0b1530"><td style="padding: 14px 20px; color: #fafafa">10 GiB</td><td style="padding: 14px 20px; text-align: right">69,6 млн</td><td style="padding: 14px 20px; text-align: right">8 мс</td><td style="padding: 14px 20px; text-align: right; color: #93c5fd">29 мс</td><td style="padding: 14px 20px; text-align: right">17 / 25 мс</td><td style="padding: 14px 20px; text-align: right; color: #93c5fd">34 МиБ</td></tr>
+</tbody>
+</table>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px">
+<div style="background: #111114; border: 1px solid #27272a; border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 14px">
+<div style="font-size: 16px; font-weight: 600; color: #fafafa">Фильтры: файл 10 ГиБ, 69,6 млн строк</div>
+<div style="display: flex; justify-content: space-between; gap: 16px; font-size: 14px"><span style="font-family: 'JetBrains Mono', monospace; color: #a1a1aa">int32_col &gt; 1000000000</span><span style="font-family: 'JetBrains Mono', monospace; color: #e4e4e7">36 мс · 537 мс</span></div>
+<div style="display: flex; justify-content: space-between; gap: 16px; font-size: 14px"><span style="font-family: 'JetBrains Mono', monospace; color: #a1a1aa">category = … И double_col &gt; 0</span><span style="font-family: 'JetBrains Mono', monospace; color: #e4e4e7">60 мс · 986 мс</span></div>
+<div style="display: flex; justify-content: space-between; gap: 16px; font-size: 14px"><span style="font-family: 'JetBrains Mono', monospace; color: #a1a1aa">long_text содержит …</span><span style="font-family: 'JetBrains Mono', monospace; color: #e4e4e7">232 мс · 6,8 с</span></div>
+<div style="font-size: 13px; color: #a1a1aa">Первые результаты · весь файл. Памяти уходит от 57 до 139 МиБ.</div>
+</div>
+<div style="background: #111114; border: 1px solid #27272a; border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 14px">
+<div style="font-size: 16px; font-weight: 600; color: #fafafa">Экспорт файла на 10 ГиБ целиком</div>
+<div style="display: flex; justify-content: space-between; gap: 16px; font-size: 14px"><span style="color: #a1a1aa">CSV → 44 ГиБ</span><span style="font-family: 'JetBrains Mono', monospace; color: #e4e4e7">81 с · 328 МиБ</span></div>
+<div style="display: flex; justify-content: space-between; gap: 16px; font-size: 14px"><span style="color: #a1a1aa">JSON → 56 ГиБ</span><span style="font-family: 'JetBrains Mono', monospace; color: #e4e4e7">98 с · 343 МиБ</span></div>
+<div style="display: flex; justify-content: space-between; gap: 16px; font-size: 14px"><span style="color: #a1a1aa">Excel: файл 1 ГиБ → 7 листов</span><span style="font-family: 'JetBrains Mono', monospace; color: #e4e4e7">87 с · 398 МиБ</span></div>
+<div style="font-size: 13px; color: #a1a1aa">Время до готового файла · пик памяти.</div>
+</div>
+</div>
+</section>
+
+<!-- Download -->
+<section id="download" style="max-width: 1200px; margin: 0 auto; padding: 80px 32px 112px; display: flex; flex-direction: column; align-items: center; gap: 32px; text-align: center">
+<h2 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 44px; color: #fafafa">Проверьте на своём самом большом файле</h2>
+<div style="width: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; text-align: left">
+<a href="https://github.com/orenvadi/parketer/releases/latest" data-platform="mac" style="background: #111114; border: 1px solid #2563eb; border-radius: 14px; padding: 28px; display: flex; flex-direction: column; gap: 8px; color: #e4e4e7">
+<span style="font-size: 20px; font-weight: 600; color: #fafafa">macOS</span>
+<span style="font-size: 14px; color: #a1a1aa">Apple Silicon, macOS 11 и новее</span>
+<span data-file style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #93c5fd; margin-top: 12px">parketer-1.1.0-macos-arm64.dmg · 12 МБ</span>
+</a>
+<a href="https://github.com/orenvadi/parketer/releases/latest" data-platform="win" style="background: #111114; border: 1px solid #27272a; border-radius: 14px; padding: 28px; display: flex; flex-direction: column; gap: 8px; color: #e4e4e7">
+<span style="font-size: 20px; font-weight: 600; color: #fafafa">Windows</span>
+<span style="font-size: 14px; color: #a1a1aa">x64, без прав администратора</span>
+<span data-file style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #93c5fd; margin-top: 12px">parketer-1.1.0-windows-x86_64.msi · 11 МБ</span>
+</a>
+<a href="https://github.com/orenvadi/parketer/releases/latest" data-platform="linux" style="background: #111114; border: 1px solid #27272a; border-radius: 14px; padding: 28px; display: flex; flex-direction: column; gap: 8px; color: #e4e4e7">
+<span style="font-size: 20px; font-weight: 600; color: #fafafa">Linux</span>
+<span style="font-size: 14px; color: #a1a1aa">x86_64, Ubuntu 22.04 и новее</span>
+<span data-file style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #93c5fd; margin-top: 12px">parketer-1.1.0-linux-x86_64.AppImage · 18 МБ</span>
+</a>
+</div>
+<p style="margin: 0; font-size: 14px; color: #a1a1aa">Все версии и исходный код — на <a href="https://github.com/orenvadi/parketer/releases">GitHub</a>.</p>
+</section>
+
+<!-- Footer -->
+<footer style="border-top: 1px solid #18181b">
+<div style="max-width: 1200px; margin: 0 auto; padding: 32px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; font-size: 14px; color: #a1a1aa">
+<span>Автор: Nursultan Baktybekov (<a href="https://github.com/orenvadi">@orenvadi</a>)</span>
+<span>Лицензия MIT или Apache-2.0 · <a href="https://github.com/orenvadi/parketer">github.com/orenvadi/parketer</a></span>
+</div>
+</footer>
+</div>
+<script>
+(function () {
+  var repo = 'orenvadi/parketer';
+  var platforms = {
+    mac: { suffix: '-macos-arm64.dmg', label: 'Скачать для macOS' },
+    win: { suffix: '-windows-x86_64.msi', label: 'Скачать для Windows' },
+    linux: { suffix: '-linux-x86_64.AppImage', label: 'Скачать для Linux' }
+  };
+  var ua = navigator.userAgent;
+  var os = /Windows/.test(ua) ? 'win' : /Mac/.test(ua) ? 'mac' : /Linux|X11/.test(ua) ? 'linux' : 'mac';
+  var hero = document.getElementById('hero-download');
+  hero.querySelector('span').textContent = platforms[os].label;
+  document.querySelectorAll('[data-platform]').forEach(function (card) {
+    card.style.borderColor = card.dataset.platform === os ? '#2563eb' : '#27272a';
+  });
+  fetch('https://api.github.com/repos/' + repo + '/releases/latest')
+    .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
+    .then(function (release) {
+      var version = release.tag_name.replace(/^v/, '');
+      document.querySelectorAll('[data-version]').forEach(function (el) {
+        el.textContent = el.textContent.replace(/\d+\.\d+\.\d+/, version);
+      });
+      Object.keys(platforms).forEach(function (key) {
+        var asset = release.assets.find(function (a) { return a.name.endsWith(platforms[key].suffix); });
+        if (!asset) return;
+        var mb = Math.round(asset.size / 1048576);
+        document.querySelectorAll('[data-platform="' + key + '"]').forEach(function (card) {
+          card.href = asset.browser_download_url;
+          var file = card.querySelector('[data-file]');
+          file.textContent = asset.name + ' · ' + mb + ' МБ';
+        });
+        if (key === os) hero.href = asset.browser_download_url;
+      });
+    })
+    .catch(function () { /* no published release yet: links go to the releases page */ });
+})();
+</script>
+</body>
+</html>

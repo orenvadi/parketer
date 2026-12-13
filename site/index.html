@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parketer: a fast Parquet viewer</title>
+<meta name="description" content="A native desktop viewer for Parquet files of any size. Opens a 10 GB file in 29 ms.">
+<meta property="og:title" content="Parketer">
+<meta property="og:description" content="A native desktop viewer for Parquet files of any size. Opens a 10 GB file in 29 ms.">
+<meta property="og:image" content="https://orenvadi.github.io/parketer/assets/overview.png">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="alternate" hreflang="en" href="https://orenvadi.github.io/parketer/">
+<link rel="alternate" hreflang="ru" href="https://orenvadi.github.io/parketer/ru/">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#09090b}
+a{color:#93c5fd;text-decoration:none}a:hover{color:#bfdbfe}
+</style>
+</head>
+<body>
+<div style="background: #09090b; color: #e4e4e7; font-family: Inter, system-ui, sans-serif; min-height: 100vh">
+
+
+<header style="max-width: 1200px; margin: 0 auto; padding: 20px 32px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px">
+<a href="#top" style="display: flex; align-items: center; gap: 10px; color: #fafafa">
+<img src="assets/icon.png" alt="" style="width: 32px; height: 32px">
+<span style="font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 20px">Parketer</span>
+</a>
+<nav style="display: flex; flex-wrap: wrap; align-items: center; gap: 28px; font-size: 15px">
+<a href="#features" style="color: #a1a1aa">Features</a>
+<a href="#performance" style="color: #a1a1aa">Performance</a>
+<a href="#download" style="color: #a1a1aa">Download</a>
+<a href="ru/" aria-label="Русская версия" style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #e4e4e7; border: 1px solid #27272a; border-radius: 8px; padding: 10px 12px">RU</a>
+<a href="https://github.com/orenvadi/parketer" style="display: flex; align-items: center; gap: 8px; color: #fafafa; border: 1px solid #27272a; border-radius: 8px; padding: 10px 14px">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.4c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.42-2.7 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z"/></svg>
+GitHub
+</a>
+</nav>
+</header>
+
+<!-- Hero -->
+<section id="top" style="max-width: 1200px; margin: 0 auto; padding: 72px 32px 48px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 24px">
+<div data-version style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #93c5fd; border: 1px solid #1e3a8a; background: #0b1530; border-radius: 999px; padding: 6px 14px">v1.1.0 · free and open source</div>
+<h1 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: clamp(40px, 6vw, 72px); line-height: 1.05; letter-spacing: -0.02em; color: #fafafa; max-width: 900px">Open a 10&#160;GB Parquet file in&#160;<span style="color: #3b82f6">29&#160;ms</span>.</h1>
+<p style="margin: 0; font-size: 20px; line-height: 1.55; color: #a1a1aa; max-width: 680px">Parketer is a native desktop viewer for Parquet files of any size. Browse, filter and export tens of millions of rows using less memory than a browser tab.</p>
+<div style="display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 8px">
+<a id="hero-download" href="https://github.com/orenvadi/parketer/releases/latest" style="display: flex; align-items: center; gap: 10px; background: #2563eb; color: #ffffff; font-weight: 600; font-size: 16px; border-radius: 10px; padding: 15px 24px">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+<span>Download for macOS</span>
+</a>
+<a href="https://github.com/orenvadi/parketer" style="display: flex; align-items: center; gap: 10px; color: #fafafa; font-weight: 500; font-size: 16px; border: 1px solid #3f3f46; border-radius: 10px; padding: 15px 24px">View on GitHub</a>
+</div>
+<div style="font-size: 14px; color: #a1a1aa">For <a href="#download">macOS, Windows and Linux</a> · Apple Silicon · x64 · x86_64</div>
+</section>
+
+<!-- Screenshot -->
+<section style="max-width: 1200px; margin: 0 auto; padding: 0 32px 96px">
+<div style="border: 1px solid #27272a; border-radius: 14px; overflow: hidden; background: #000000; box-shadow: 0 40px 120px rgba(37, 99, 235, 0.18)">
+<img src="assets/overview.png" alt="Parketer showing a 10 GB file with 69.6 million rows" style="display: block; width: 100%; height: auto">
+</div>
+</section>
+
+<!-- Stats -->
+<section style="border-top: 1px solid #18181b; border-bottom: 1px solid #18181b; background: #0c0c0f">
+<div style="max-width: 1200px; margin: 0 auto; padding: 48px 32px; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 32px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div style="font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 44px; color: #fafafa">29 ms</div>
+<div style="font-size: 15px; color: #a1a1aa">to open a 10 GiB file and show the first 1,000 rows</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div style="font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 44px; color: #fafafa">17 ms</div>
+<div style="font-size: 15px; color: #a1a1aa">to jump to any page among 69.6 million rows</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div style="font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 44px; color: #fafafa">34 MiB</div>
+<div style="font-size: 15px; color: #a1a1aa">peak memory while browsing, whatever the file size</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div style="font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 44px; color: #fafafa">~12 MB</div>
+<div style="font-size: 15px; color: #a1a1aa">installer. No JVM, no Electron, no Python.</div>
+</div>
+</div>
+</section>
+
+<!-- Features -->
+<section id="features" style="max-width: 1200px; margin: 0 auto; padding: 112px 32px 48px; display: flex; flex-direction: column; gap: 48px">
+<div style="display: flex; flex-direction: column; gap: 12px; max-width: 720px">
+<h2 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 40px; letter-spacing: -0.01em; color: #fafafa">Built for files that make other tools give up</h2>
+<p style="margin: 0; font-size: 18px; line-height: 1.6; color: #a1a1aa">Parketer reads only what is on screen. The file's footer and page index tell it exactly where each row lives, so size stops mattering.</p>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px">
+<div style="background: #111114; border: 1px solid #27272a; border-radius: 14px; padding: 28px; display: flex; flex-direction: column; gap: 12px">
+<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+<h3 style="margin: 0; font-size: 19px; font-weight: 600; color: #fafafa">Instant on any size</h3>
+<p style="margin: 0; font-size: 15px; line-height: 1.6; color: #a1a1aa">Opens 1 GB and 10 GB files in the same few milliseconds. Pages of 1,000 rows, a sticky header with column types, and a jump to any page.</p>
+</div>
+<div style="background: #111114; border: 1px solid #27272a; border-radius: 14px; padding: 28px; display: flex; flex-direction: column; gap: 12px">
+<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></svg>
+<h3 style="margin: 0; font-size: 19px; font-weight: 600; color: #fafafa">Filters over the whole file</h3>
+<p style="margin: 0; font-size: 15px; line-height: 1.6; color: #a1a1aa">Combine conditions on any column. Results appear after the first matches while the scan continues in the background, skipping row groups by statistics.</p>
+</div>
+<div style="background: #111114; border: 1px solid #27272a; border-radius: 14px; padding: 28px; display: flex; flex-direction: column; gap: 12px">
+<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3h7v7"/><path d="M21 3 11 13"/><path d="M19 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/></svg>
+<h3 style="margin: 0; font-size: 19px; font-weight: 600; color: #fafafa">Export to CSV, Excel, JSON</h3>
+<p style="margin: 0; font-size: 15px; line-height: 1.6; color: #a1a1aa">Convert the whole file in the background with a progress bar and cancel. Memory stays under 350 MiB even for 70 million rows.</p>
+</div>
+<div style="background: #111114; border: 1px solid #27272a; border-radius: 14px; padding: 28px; display: flex; flex-direction: column; gap: 12px">
+<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8"/><path d="M12 18v3"/></svg>
+<h3 style="margin: 0; font-size: 19px; font-weight: 600; color: #fafafa">Truly native</h3>
+<p style="margin: 0; font-size: 15px; line-height: 1.6; color: #a1a1aa">Written in Rust and drawn on the GPU with GPUI. Smooth scrolling, a small download and no runtime to install.</p>
+</div>
+<div style="background: #111114; border: 1px solid #27272a; border-radius: 14px; padding: 28px; display: flex; flex-direction: column; gap: 12px">
+<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M4 12h16"/><path d="M4 17h10"/></svg>
+<h3 style="margin: 0; font-size: 19px; font-weight: 600; color: #fafafa">Reads real-world files</h3>
+<p style="margin: 0; font-size: 15px; line-height: 1.6; color: #a1a1aa">Every compression codec, nested structs, lists and maps, decimals, timestamps with time zones, and files without a page index.</p>
+</div>
+<div style="background: #111114; border: 1px solid #27272a; border-radius: 14px; padding: 28px; display: flex; flex-direction: column; gap: 12px">
+<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#3b82f6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a14 14 0 0 1 0 18"/><path d="M12 3a14 14 0 0 0 0 18"/><path d="M3 12h18"/></svg>
+<h3 style="margin: 0; font-size: 19px; font-weight: 600; color: #fafafa">Made to feel at home</h3>
+<p style="margin: 0; font-size: 15px; line-height: 1.6; color: #a1a1aa">Light and dark themes, English and Russian, keyboard shortcuts, recent files, and “Open with” for .parquet on every platform.</p>
+</div>
+</div>
+</section>
+
+<!-- Second screenshot -->
+<section style="max-width: 1200px; margin: 0 auto; padding: 32px 32px 64px; display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 48px; align-items: center">
+<div style="display: flex; flex-direction: column; gap: 16px">
+<h2 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 34px; color: #fafafa">Drop a file. Start reading.</h2>
+<p style="margin: 0; font-size: 17px; line-height: 1.6; color: #a1a1aa">Open from the window, from your file manager or from the command line: <code style="font-family: 'JetBrains Mono', monospace; font-size: 15px; color: #e4e4e7; background: #18181b; border-radius: 6px; padding: 2px 6px">parketer data.parquet</code>. Each file gets its own window, with the schema beside the data.</p>
+</div>
+<div style="border: 1px solid #27272a; border-radius: 12px; overflow: hidden">
+<img src="assets/first-page.png" alt="Parketer start window" style="display: block; width: 100%; height: auto">
+</div>
+</section>
+
+<!-- Performance -->
+<section id="performance" style="max-width: 1200px; margin: 0 auto; padding: 80px 32px; display: flex; flex-direction: column; gap: 32px">
+<div style="display: flex; flex-direction: column; gap: 12px; max-width: 720px">
+<h2 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 40px; color: #fafafa">Performance</h2>
+<p style="margin: 0; font-size: 16px; line-height: 1.6; color: #a1a1aa">Release build, NVMe, warm OS cache. A page is 1,000 rows × 15 columns, every cell formatted as text. Random page: mean and max of 10 random pages.</p>
+</div>
+<div style="overflow-x: auto; border: 1px solid #27272a; border-radius: 12px">
+<table style="width: 100%; min-width: 760px; border-collapse: collapse; font-size: 15px">
+<thead>
+<tr style="background: #111114; color: #a1a1aa; text-align: left">
+<th style="padding: 14px 20px; font-weight: 500">File</th>
+<th style="padding: 14px 20px; font-weight: 500; text-align: right">Rows</th>
+<th style="padding: 14px 20px; font-weight: 500; text-align: right">Open</th>
+<th style="padding: 14px 20px; font-weight: 500; text-align: right">First page</th>
+<th style="padding: 14px 20px; font-weight: 500; text-align: right">Random page</th>
+<th style="padding: 14px 20px; font-weight: 500; text-align: right">Peak memory</th>
+</tr>
+</thead>
+<tbody style="font-family: 'JetBrains Mono', monospace; font-size: 14px">
+<tr style="border-top: 1px solid #27272a"><td style="padding: 14px 20px; color: #fafafa">1 GiB</td><td style="padding: 14px 20px; text-align: right">7.0 M</td><td style="padding: 14px 20px; text-align: right">1 ms</td><td style="padding: 14px 20px; text-align: right">20 ms</td><td style="padding: 14px 20px; text-align: right">19 / 26 ms</td><td style="padding: 14px 20px; text-align: right">29 MiB</td></tr>
+<tr style="border-top: 1px solid #27272a"><td style="padding: 14px 20px; color: #fafafa">5 GiB</td><td style="padding: 14px 20px; text-align: right">34.8 M</td><td style="padding: 14px 20px; text-align: right">3 ms</td><td style="padding: 14px 20px; text-align: right">16 ms</td><td style="padding: 14px 20px; text-align: right">18 / 22 ms</td><td style="padding: 14px 20px; text-align: right">30 MiB</td></tr>
+<tr style="border-top: 1px solid #27272a; background: #0b1530"><td style="padding: 14px 20px; color: #fafafa">10 GiB</td><td style="padding: 14px 20px; text-align: right">69.6 M</td><td style="padding: 14px 20px; text-align: right">8 ms</td><td style="padding: 14px 20px; text-align: right; color: #93c5fd">29 ms</td><td style="padding: 14px 20px; text-align: right">17 / 25 ms</td><td style="padding: 14px 20px; text-align: right; color: #93c5fd">34 MiB</td></tr>
+</tbody>
+</table>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px">
+<div style="background: #111114; border: 1px solid #27272a; border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 14px">
+<div style="font-size: 16px; font-weight: 600; color: #fafafa">Filters on 10 GiB (69.6 M rows)</div>
+<div style="display: flex; justify-content: space-between; gap: 16px; font-size: 14px"><span style="font-family: 'JetBrains Mono', monospace; color: #a1a1aa">int32_col &gt; 1000000000</span><span style="font-family: 'JetBrains Mono', monospace; color: #e4e4e7">36 ms · 537 ms</span></div>
+<div style="display: flex; justify-content: space-between; gap: 16px; font-size: 14px"><span style="font-family: 'JetBrains Mono', monospace; color: #a1a1aa">category = … AND double_col &gt; 0</span><span style="font-family: 'JetBrains Mono', monospace; color: #e4e4e7">60 ms · 986 ms</span></div>
+<div style="display: flex; justify-content: space-between; gap: 16px; font-size: 14px"><span style="font-family: 'JetBrains Mono', monospace; color: #a1a1aa">long_text contains …</span><span style="font-family: 'JetBrains Mono', monospace; color: #e4e4e7">232 ms · 6.8 s</span></div>
+<div style="font-size: 13px; color: #a1a1aa">First page of results · full scan. Peak memory 57–139 MiB.</div>
+</div>
+<div style="background: #111114; border: 1px solid #27272a; border-radius: 12px; padding: 24px; display: flex; flex-direction: column; gap: 14px">
+<div style="font-size: 16px; font-weight: 600; color: #fafafa">Export the whole 10 GiB file</div>
+<div style="display: flex; justify-content: space-between; gap: 16px; font-size: 14px"><span style="color: #a1a1aa">CSV, 44 GiB out</span><span style="font-family: 'JetBrains Mono', monospace; color: #e4e4e7">81 s · 328 MiB</span></div>
+<div style="display: flex; justify-content: space-between; gap: 16px; font-size: 14px"><span style="color: #a1a1aa">JSON, 56 GiB out</span><span style="font-family: 'JetBrains Mono', monospace; color: #e4e4e7">98 s · 343 MiB</span></div>
+<div style="display: flex; justify-content: space-between; gap: 16px; font-size: 14px"><span style="color: #a1a1aa">Excel, 1 GiB file → 7 sheets</span><span style="font-family: 'JetBrains Mono', monospace; color: #e4e4e7">87 s · 398 MiB</span></div>
+<div style="font-size: 13px; color: #a1a1aa">Time to finished file · peak memory.</div>
+</div>
+</div>
+</section>
+
+<!-- Download -->
+<section id="download" style="max-width: 1200px; margin: 0 auto; padding: 80px 32px 112px; display: flex; flex-direction: column; align-items: center; gap: 32px; text-align: center">
+<h2 style="margin: 0; font-family: 'Space Grotesk', sans-serif; font-weight: 600; font-size: 44px; color: #fafafa">Try it on your biggest file</h2>
+<div style="width: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; text-align: left">
+<a href="https://github.com/orenvadi/parketer/releases/latest" data-platform="mac" style="background: #111114; border: 1px solid #2563eb; border-radius: 14px; padding: 28px; display: flex; flex-direction: column; gap: 8px; color: #e4e4e7">
+<span style="font-size: 20px; font-weight: 600; color: #fafafa">macOS</span>
+<span style="font-size: 14px; color: #a1a1aa">Apple Silicon · macOS 11+</span>
+<span data-file style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #93c5fd; margin-top: 12px">parketer-1.1.0-macos-arm64.dmg · 12 MB</span>
+</a>
+<a href="https://github.com/orenvadi/parketer/releases/latest" data-platform="win" style="background: #111114; border: 1px solid #27272a; border-radius: 14px; padding: 28px; display: flex; flex-direction: column; gap: 8px; color: #e4e4e7">
+<span style="font-size: 20px; font-weight: 600; color: #fafafa">Windows</span>
+<span style="font-size: 14px; color: #a1a1aa">x64 · installs without admin rights</span>
+<span data-file style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #93c5fd; margin-top: 12px">parketer-1.1.0-windows-x86_64.msi · 11 MB</span>
+</a>
+<a href="https://github.com/orenvadi/parketer/releases/latest" data-platform="linux" style="background: #111114; border: 1px solid #27272a; border-radius: 14px; padding: 28px; display: flex; flex-direction: column; gap: 8px; color: #e4e4e7">
+<span style="font-size: 20px; font-weight: 600; color: #fafafa">Linux</span>
+<span style="font-size: 14px; color: #a1a1aa">x86_64 · Ubuntu 22.04 and newer</span>
+<span data-file style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #93c5fd; margin-top: 12px">parketer-1.1.0-linux-x86_64.AppImage · 18 MB</span>
+</a>
+</div>
+<p style="margin: 0; font-size: 14px; color: #a1a1aa">All releases and source on <a href="https://github.com/orenvadi/parketer/releases">GitHub</a>.</p>
+</section>
+
+<!-- Footer -->
+<footer style="border-top: 1px solid #18181b">
+<div style="max-width: 1200px; margin: 0 auto; padding: 32px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; font-size: 14px; color: #a1a1aa">
+<span>Made by Nursultan Baktybekov (<a href="https://github.com/orenvadi">@orenvadi</a>)</span>
+<span>MIT or Apache-2.0 · <a href="https://github.com/orenvadi/parketer">github.com/orenvadi/parketer</a></span>
+</div>
+</footer>
+</div>
+<script>
+(function () {
+  var repo = 'orenvadi/parketer';
+  var platforms = {
+    mac: { suffix: '-macos-arm64.dmg', label: 'Download for macOS' },
+    win: { suffix: '-windows-x86_64.msi', label: 'Download for Windows' },
+    linux: { suffix: '-linux-x86_64.AppImage', label: 'Download for Linux' }
+  };
+  var ua = navigator.userAgent;
+  var os = /Windows/.test(ua) ? 'win' : /Mac/.test(ua) ? 'mac' : /Linux|X11/.test(ua) ? 'linux' : 'mac';
+  var hero = document.getElementById('hero-download');
+  hero.querySelector('span').textContent = platforms[os].label;
+  document.querySelectorAll('[data-platform]').forEach(function (card) {
+    card.style.borderColor = card.dataset.platform === os ? '#2563eb' : '#27272a';
+  });
+  fetch('https://api.github.com/repos/' + repo + '/releases/latest')
+    .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
+    .then(function (release) {
+      var version = release.tag_name.replace(/^v/, '');
+      document.querySelectorAll('[data-version]').forEach(function (el) {
+        el.textContent = el.textContent.replace(/\d+\.\d+\.\d+/, version);
+      });
+      Object.keys(platforms).forEach(function (key) {
+        var asset = release.assets.find(function (a) { return a.name.endsWith(platforms[key].suffix); });
+        if (!asset) return;
+        var mb = Math.round(asset.size / 1048576);
+        document.querySelectorAll('[data-platform="' + key + '"]').forEach(function (card) {
+          card.href = asset.browser_download_url;
+          var file = card.querySelector('[data-file]');
+          file.textContent = asset.name + ' · ' + mb + ' MB';
+        });
+        if (key === os) hero.href = asset.browser_download_url;
+      });
+    })
+    .catch(function () { /* no published release yet: links go to the releases page */ });
+})();
+</script>
+</body>
+</html>
