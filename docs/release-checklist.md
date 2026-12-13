@@ -1,59 +1,80 @@
-# Чек-лист выпуска
+# Release checklist
 
-Ручная проверка перед выпуском. Файлы для проверки: `just testdata` (в
-`~/parket-testdata`). Проверять собранный AppImage, в светлой и тёмной теме,
-на русском и английском.
+Checks by hand before a release. Test files: `just testdata` (in
+`~/parketer-testdata`). Check the built installers, in the light and dark
+themes, in English and Russian.
 
-## Сборка
-- [ ] `just check` проходит.
-- [ ] `just appimage` создаёт `dist/Parket-<версия>-x86_64.AppImage`;
-      в выводе «Highest glibc symbol» не выше 2.35.
-- [ ] `./Parket-*.AppImage --version` печатает версию.
-- [ ] AppImage запускается на Ubuntu 22.04 (или новее) и на текущем Arch.
-- [ ] `just install-desktop`: Parket есть в меню приложений с иконкой; у файла
-      `.parquet` в «Открыть с помощью» есть Parket, но приложение по
-      умолчанию не поменялось. `just uninstall-desktop` всё убирает.
+## Build
+- [ ] `just check` passes; CI is green on `main`.
+- [ ] The version is bumped in `Cargo.toml` and `assets/parketer.desktop`;
+      `CHANGELOG.md` has the release.
+- [ ] The tag's release workflow built all three installers and made a draft
+      release with `parketer-<version>-linux-x86_64.AppImage`,
+      `parketer-<version>-windows-x86_64.msi` and
+      `parketer-<version>-macos-arm64.dmg`.
+- [ ] The Linux job log says “Highest glibc symbol” is 2.35 or lower.
+- [ ] `parketer --version` prints the version.
 
-## Открытие и окна
-- [ ] Открыть: кнопка «Открыть файл», Ctrl+O, перетаскивание, путь в командной строке.
-- [ ] Файл 10 ГБ: первая страница меньше чем за 2 с.
-- [ ] Пустое окно открывает файл у себя, занятое — в новом окне.
-- [ ] Недавние файлы: 5 штук, имя, папка, размер, дата; удалённый файл даёт
-      экран ошибки и исчезает из списка.
-- [ ] Заголовок окна «имя.parquet — Parket».
-- [ ] Под GNOME окно рисует свою полосу заголовка; под niri/KDE — системную.
+## Install
+- [ ] Linux: the AppImage starts on Ubuntu 22.04 (or newer) and on Arch.
+      `just install-desktop` adds Parketer to the menu with its icon and to
+      “Open with” for `.parquet` without changing the default app;
+      `just uninstall-desktop` removes it all.
+- [ ] Windows: the MSI installs without administrator rights; the Start menu
+      shortcut, the icon in the window and taskbar, and “Open with” work; a new
+      version replaces the old one; uninstall leaves nothing behind.
+- [ ] macOS: the DMG opens, the app runs from Applications (after removing the
+      quarantine flag), opens `.parquet` from Finder, and the traffic lights
+      do not cover the app's buttons.
 
-## Просмотр
-- [ ] Страницы по 1000 строк; «Строки 1–1 000 из N»; кнопки и поле номера
-      страницы (число вне диапазона приводится к ближайшему).
-- [ ] Номер строки, тип в шапке, ширина колонок мышью, «…» у длинного текста,
-      карточка по двойному клику.
-- [ ] NULL — серое «пусто» / «null»; struct/list/map — JSON в одну строку;
-      двоичные — «двоичные данные, N байт».
-- [ ] Ctrl+C и меню правой кнопкой копируют значение и строку (JSON).
-- [ ] Схема: число строк, колонок, сжатие; типы; вложенные раскрываются; Ctrl+B.
+## Opening files and windows
+- [ ] Open by the “Open file” button, Ctrl+O, drag and drop, a path on the
+      command line.
+- [ ] A 10 GB file shows its first page in under 2 s.
+- [ ] An empty window opens the file in place, a busy one in a new window.
+- [ ] Recent files: five of them with name, folder, size and date; a deleted
+      file shows an error screen and leaves the list.
+- [ ] The window title is “name.parquet — Parketer”.
+- [ ] Linux: under GNOME the window draws its own title bar, under niri/KDE the
+      system one. Windows and macOS: the system title bar with its buttons.
 
-## Фильтры
-- [ ] Ctrl+F / «+ Добавить фильтр»; Enter применяет, Esc закрывает строку.
-- [ ] Текст, числа (точка и запятая), даты, true/false, пусто/не пусто.
-- [ ] Неверное значение — красное поле с подсказкой, «Применить» неактивна.
-- [ ] «Применяем фильтр… просмотрено N%» и «Отменить»; «Найдено: N»; плашки с ×;
-      «Сбросить»; «Ничего не найдено».
+## Viewing
+- [ ] Pages of 1,000 rows; “Rows 1–1,000 of N”; buttons and the page field (a
+      number out of range is clamped).
+- [ ] Row numbers, types in the header, resizable columns, “…” on long text, the
+      value card on double click.
+- [ ] NULL is a grey “null”; struct/list/map are one-line JSON; binary shows
+      “binary data, N bytes”.
+- [ ] Ctrl+C and the context menu copy a value and a row (JSON).
+- [ ] Schema: rows, columns, compression; types; nested types expand; Ctrl+B.
 
-## Экспорт
-- [ ] Ctrl+E; CSV, Excel, JSON; путь по умолчанию рядом с исходником; «Изменить…».
-- [ ] Полоса хода экспорта, «Отменить», «Готово», «Показать в папке».
-- [ ] Предупреждение о числе листов Excel для файлов больше 5 млн строк.
-- [ ] Отмена и ошибка (нет места, нет прав) удаляют недописанный файл.
-- [ ] Закрытие окна во время экспорта спрашивает подтверждение.
+## Filters
+- [ ] Ctrl+F / “+ Add filter”; Enter applies, Esc closes the row.
+- [ ] Text, numbers (dot and comma), dates, true/false, empty / not empty.
+- [ ] An invalid value is a red field with a hint, Apply is disabled.
+- [ ] “Applying filter… N% scanned” with Cancel; “Found: N”; chips with ×;
+      “Reset”; “Nothing found”.
 
-## Настройки
-- [ ] Шестерёнка в панели и на пустом экране; язык и тема меняются сразу во
-      всех окнах и сохраняются после перезапуска.
-- [ ] Ctrl+/ — «Горячие клавиши»; «О программе» с версией и библиотеками.
-- [ ] Esc закрывает меню и диалоги.
+## Export
+- [ ] Ctrl+E; CSV, Excel, JSON; the default path next to the source; “Change…”.
+- [ ] The progress bar, “Cancel”, “Done”, “Show in folder”.
+- [ ] The Excel sheet-count warning for files over 5 million rows.
+- [ ] Cancel and errors (no space, no permission) remove the partial file.
+- [ ] Closing the window during an export asks first.
 
-## Ошибки
-- [ ] Не Parquet, повреждённый, без прав, зашифрованный файл — понятный текст,
-      «Открыть другой файл», «Подробнее», «Скопировать детали».
-- [ ] Файл изменён или удалён во время просмотра — жёлтая полоса и «Открыть заново».
+## Settings
+- [ ] The gear in the toolbar and on the empty screen; language and theme
+      change at once in every window and survive a restart.
+- [ ] Ctrl+/ shows the shortcuts; About shows the version, the author, the
+      GitHub link (it opens the browser) and the libraries.
+- [ ] Esc closes menus and dialogs.
+- [ ] Settings of 1.0 (`~/.config/parket/`) are picked up after the update.
+
+## Errors
+- [ ] Not Parquet, corrupt, no permission, encrypted: a clear message,
+      “Open another file”, “Details”, “Copy details”.
+- [ ] A file changed or deleted while open: the yellow bar and “Reopen”.
+
+## Website
+- [ ] <https://orenvadi.github.io/parketer/> shows the new version; the
+      download buttons point at the new files.

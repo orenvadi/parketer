@@ -1,388 +1,165 @@
-# Parket
+<div align="center">
 
-Нативный просмотрщик и конвертер Parquet-файлов на Rust (GPUI + gpui-kit).
+<img src="assets/icons/parketer-256.png" width="112" alt="Parketer icon">
 
-Готово: **этап 0** (каркас, генератор тестовых файлов), **этап 1 «Ядро чтения»**
-(`parket-core`, CLI `parket-inspect`), **этап 2 «Окно просмотра»**, **этап 3
-«Фильтры»**, **этап 4 «Экспорт»** (CSV, Excel, JSON) и **этап 5 «Настройки и
-полировка»** (язык, тема, горячие клавиши, «О программе», иконка) и **этап 6
-«Сборка и выпуск 1.0»** (AppImage, установка для пользователя). Изменения — в
-[CHANGELOG.md](CHANGELOG.md), ручная проверка перед выпуском —
-[docs/release-checklist.md](docs/release-checklist.md).
+# Parketer
 
-## Структура
+**Open a 10 GB Parquet file in 29 ms.**
 
-| Путь                  | Что это                                                          |
-| --------------------- | ---------------------------------------------------------------- |
-| `crates/parket-core`  | Библиотека без UI: открытие по футеру, схема, чтение страниц, форматирование, фильтры, экспорт, ошибки |
-| `crates/parket-app`   | Приложение, бинарь `parket` (gpui-kit 0.13, GPUI `gpui-pre` 0.3.16); тексты RU/EN в `src/i18n.rs` |
-| `tools/gen-testdata`  | Генератор тестовых Parquet-файлов (arrow / parquet 60.2)         |
-| `tools/parket-inspect`| CLI для ручной проверки ядра: сведения, схема, страница, замеры  |
-| `tools/gen-icon`      | Рисует иконку (SVG) и PNG всех размеров в `assets/icons/`        |
-| `assets/`             | Иконка (`icons/parket.svg`, `parket-small.svg`, PNG 16–512), `parket.desktop`, тип файла `parket-mime.xml` |
-| `tools/package`       | Сборка AppImage (`appimage.sh`, `Dockerfile` Ubuntu 22.04) и установка для пользователя (`install-desktop.sh`) |
-| `docs/`               | Чек-лист выпуска                                                 |
-| `justfile`            | Команды сборки, запуска и проверки                               |
+A native desktop viewer for Parquet files of any size. Browse, filter and export
+tens of millions of rows while using less memory than a browser tab.
 
-## Установка (AppImage)
+[**Download**](https://github.com/orenvadi/parketer/releases/latest) ·
+[Website](https://orenvadi.github.io/parketer/) ·
+[Русская версия](README.ru.md)
 
-Parket 1.0 выходит для Linux x86_64 одним файлом
-`Parket-1.0.0-x86_64.AppImage`:
+![Parketer showing a 10 GB file with 69.6 million rows](docs/images/10gb-file-overview.png)
 
-```sh
-chmod +x Parket-1.0.0-x86_64.AppImage
-./Parket-1.0.0-x86_64.AppImage [файл.parquet ...]
-```
+</div>
 
-Чтобы Parket появился в меню приложений и в «Открыть с помощью» для
-`.parquet` (приложением по умолчанию он не становится), из папки проекта:
+## Why Parketer
 
-```sh
-just install-desktop              # последний dist/Parket-*.AppImage
-just install-desktop путь/к/Parket-1.0.0-x86_64.AppImage
-just uninstall-desktop            # убрать (настройки остаются)
-```
+Most tools either load the whole file into memory or ask you to write SQL first.
+Parketer reads only what is on the screen. The file's footer and page index say
+exactly where each row lives, so a 10 GB file opens as fast as a 10 MB one.
 
-Ставится только для текущего пользователя: `~/Applications/Parket.AppImage`,
-`~/.local/share/applications/parket.desktop`, иконки в
-`~/.local/share/icons/hicolor`, тип файла Parquet в `~/.local/share/mime`.
+| | |
+| --- | --- |
+| **29 ms** | to open a 10 GiB file and show the first 1,000 rows |
+| **17 ms** | to jump to any page among 69.6 million rows |
+| **34 MiB** | peak memory while browsing, whatever the file size |
+| **~12 MB** | installer. No JVM, no Electron, no Python. |
 
-**Системные требования.** glibc 2.35 и новее (Ubuntu 22.04, Debian 12,
-Fedora 36 и новее, Arch). Библиотеки берутся из системы, в AppImage их нет:
+## Features
 
-| Библиотека | Ubuntu / Debian | Arch |
+- **Instant on any size.** Pages of 1,000 rows, a sticky header with column
+  types, a row number on every row and a jump to any page.
+- **Filters over the whole file, no SQL.** `=`, `≠`, `contains`, `>`, `≥`, `<`,
+  `≤`, empty and not empty, combined with AND. The first matches show up at once
+  while the scan goes on in the background; row groups that cannot match are
+  skipped by their statistics.
+- **Export to CSV, Excel and JSON.** The whole file, in the background, with
+  progress, a time estimate and cancel. Memory stays under 400 MiB even for
+  70 million rows.
+- **Reads real-world files.** Every compression codec (Snappy, Zstd, Gzip,
+  Brotli, LZ4), nested structs, lists and maps, decimals, timestamps with time
+  zones, and files without a page index.
+- **Truly native.** Written in Rust and drawn on the GPU with
+  [GPUI](https://www.gpui.rs/). Smooth scrolling, no runtime to install, works
+  fully offline: no telemetry, no update checks, no network at all.
+- **Made to feel at home.** Light and dark themes, English and Russian,
+  keyboard shortcuts, recent files, drag and drop, clear error screens, and
+  “Open with” for `.parquet` on every platform.
+
+<div align="center">
+<img src="docs/images/first-page.png" width="720" alt="Parketer start window">
+</div>
+
+## Download
+
+| Platform | File | Notes |
 | --- | --- | --- |
-| Vulkan-загрузчик и драйвер видеокарты | `libvulkan1 mesa-vulkan-drivers` (или драйвер NVIDIA) | `vulkan-icd-loader` + `vulkan-radeon` / `vulkan-intel` / `nvidia-utils` |
-| xkbcommon | `libxkbcommon0 libxkbcommon-x11-0` | `libxkbcommon libxkbcommon-x11` |
-| Wayland (сеанс Wayland) | `libwayland-client0` | `wayland` |
-| X11 (сеанс X11) | `libxcb1` | `libxcb` |
+| **macOS** | `parketer-<version>-macos-arm64.dmg` | Apple Silicon, macOS 11 or newer |
+| **Windows** | `parketer-<version>-windows-x86_64.msi` | Windows 10/11 x64, installs for the current user without admin rights |
+| **Linux** | `parketer-<version>-linux-x86_64.AppImage` | x86_64 with glibc 2.35+ (Ubuntu 22.04, Debian 12, Fedora 36 and newer) |
 
-Для диалогов открытия и сохранения и системной темы нужен
-`xdg-desktop-portal` (есть в любом современном окружении).
+Get them from the [latest release](https://github.com/orenvadi/parketer/releases/latest).
 
-**Ограничения 1.0.** Только Linux x86_64 (Windows и macOS — позже).
-Приложение не подписано. Работает полностью офлайн: без телеметрии,
-автообновлений и сетевых запросов.
+> [!NOTE]
+> The builds are not code-signed yet.
+> **macOS** may say the app is damaged: after moving it to Applications, run
+> `xattr -dr com.apple.quarantine /Applications/Parketer.app` once.
+> **Windows** SmartScreen may warn you: choose *More info → Run anyway*.
 
-### Сборка AppImage
-
-```sh
-just appimage            # в контейнере Ubuntu 22.04 (docker): glibc не выше 2.35
-just appimage --native   # на этой машине: AppImage потребует её версию glibc
-```
-
-`tools/package/appimage.sh` собирает бинарь профилем `dist` (LTO), складывает
-AppDir (`target/appimage/Parket.AppDir`: бинарь, `parket.desktop`, иконки
-hicolor 16–512 и SVG, тип файла, `AppRun`) и упаковывает его appimagetool со
-сжатием zstd. appimagetool 1.9.1 и среда запуска AppImage скачиваются один раз в
-`~/.cache/parket-tools` и проверяются по SHA-256. Контейнер описан в
-`tools/package/Dockerfile`; для него нужен запущенный docker
-(`sudo systemctl start docker`). `--appdir-only` останавливается на AppDir —
-его можно запустить как `target/appimage/Parket.AppDir/AppRun`.
-
-## Требования для разработки
-
-- Rust 1.85+ (edition 2024); проверено на 1.100.1.
-- Linux x86_64, Wayland или X11. Для сборки GPUI нужны системные библиотеки:
-  на Arch / EndeavourOS — `sudo pacman -S --needed vulkan-icd-loader libxkbcommon wayland fontconfig`
-  (и Vulkan-драйвер вашей видеокарты: `vulkan-intel`, `vulkan-radeon` или `nvidia-utils`).
-- [`just`](https://github.com/casey/just) — по желанию, все команды можно запустить через `cargo`.
-
-Первая сборка долгая (5–6 минут: GPUI и его зависимости), дальше инкрементально.
-
-## Запуск приложения
+<details>
+<summary>Linux: make the AppImage executable and add it to the menu</summary>
 
 ```sh
-just run
-# или
-cargo run --release -p parket-app
+chmod +x parketer-*-linux-x86_64.AppImage
+./parketer-*-linux-x86_64.AppImage data.parquet
 ```
 
-Размер бинаря: `target/release/parket` — около 64 МиБ (без отладочной
-информации и символов). Для поставки есть профиль `dist` с LTO:
-`cargo build --profile dist -p parket-app` → `target/dist/parket`, около 51 МиБ
-(сборка примерно вдвое дольше).
+To get a menu entry and “Open with” for `.parquet`, clone the repository and
+run `just install-desktop path/to/the.AppImage` (everything goes to your home
+folder; `just uninstall-desktop` removes it).
 
-Можно сразу передать файлы: `parket a.parquet b.parquet` (каждый в своём окне).
+The AppImage uses the system's graphics libraries: a Vulkan driver,
+`libxkbcommon`, and Wayland or X11. Any current desktop has them.
+</details>
 
-- Открыть файл: кнопка «Открыть файл», Ctrl+O (системный диалог через
-  xdg-desktop-portal), перетаскивание файла в окно, путь в командной строке.
-- Один файл на окно: пустое окно (или окно с ошибкой) открывает файл у себя,
-  иначе открывается новое окно.
-- Недавние файлы (до 5) хранятся в `~/.config/parket/recent.json`.
-- Таблица показывает до 1000 строк на странице. Клик выделяет ячейку,
-  Ctrl+C копирует значение, правый клик — «Копировать значение» и
-  «Копировать строку (JSON)», двойной клик — карточка с полным значением.
-- Настройки — кнопка-шестерёнка (в панели над таблицей, а на пустом экране
-  и экране ошибки — в правом верхнем углу): язык «Русский | English», тема
-  «Системная | Светлая | Тёмная», «Горячие клавиши» и «О программе».
-  Язык и тема меняются сразу во всех открытых окнах, без перезапуска, и
-  сохраняются в `~/.config/parket/settings.json`
-  (`{"language": "ru", "theme": "system"}`). По умолчанию русский и системная
-  тема (через xdg-desktop-portal).
-- Для скриншотов и проверки можно переопределить настройки на один запуск,
-  не сохраняя их: `PARKET_LANG=en|ru`, `PARKET_THEME=system|light|dark`.
-- Рамка окна: если композитор рисует её сам (niri, KDE), Parket просит
-  серверные декорации. Если нет (GNOME, weston), окно рисует свою полосу
-  заголовка: имя файла по центру, кнопки свернуть / развернуть / закрыть,
-  перетаскивание, двойной клик — развернуть, правый клик — меню окна,
-  изменение размера за края, тень и скруглённые углы. Принудительно
-  включить свою полосу: `PARKET_CSD=1`.
+## Performance
 
-| Клавиши          | Действие                         |
-| ---------------- | -------------------------------- |
-| Ctrl+O           | Открыть файл                     |
-| Ctrl+B           | Скрыть/показать схему            |
-| Ctrl+G           | Перейти к полю номера страницы   |
-| Alt+← / Alt+→    | Предыдущая / следующая страница  |
-| Alt+Home / End   | Первая / последняя страница      |
-| Ctrl+C           | Копировать значение ячейки       |
-| Ctrl+F           | Добавить фильтр                  |
-| Ctrl+E           | Экспорт                          |
-| Ctrl+/           | Окно «Горячие клавиши»           |
-| Enter            | Применить фильтр (в поле значения) |
-| Ctrl+W           | Закрыть окно                     |
-| Esc              | Закрыть диалог, меню или строку фильтра |
+Release build, NVMe SSD, warm OS cache. A page is 1,000 rows × 15 columns, every
+cell formatted as text, as the interface does it. Random page: mean and maximum
+over 10 random pages.
 
-### Иконка
+| File | Rows | Open | Open + first page | Random page | Peak memory |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 GiB | 7.0 M | 1 ms | 20 ms | 19 / 26 ms | 29 MiB |
+| 5 GiB | 34.8 M | 3 ms | 16 ms | 18 / 22 ms | 30 MiB |
+| 10 GiB | 69.6 M | 8 ms | 29 ms | 17 / 25 ms | 34 MiB |
 
-Иконка — паркет «ёлочкой» в тёплых тонах дерева с тёмными швами, в
-скруглённом квадрате; в правом нижнем углу белая карточка таблицы с зелёной
-шапкой и серой сеткой. Её рисует `tools/gen-icon` (SVG генерируется кодом и
-растеризуется resvg, без внешних утилит):
+**Filters** on the 10 GiB file (69.6 M rows):
+
+| Filter | Matches | First page | Whole file | Peak memory |
+| --- | ---: | ---: | ---: | ---: |
+| `int32_col > 1000000000` | 16.7 M | 36 ms | 537 ms | 57 MiB |
+| `category = розница AND double_col > 0` | 5.2 M | 60 ms | 986 ms | 63 MiB |
+| `name contains INDEX` | 2.6 M | 71 ms | 1.2 s | 46 MiB |
+| `long_text contains …` (long multilingual text) | 34.8 M | 232 ms | 6.8 s | 139 MiB |
+| `id > 69000000` (263 of 266 row groups skipped) | | | 31 ms | |
+
+**Export** of the whole file:
+
+| File | Format | Time | Output | Peak memory |
+| --- | --- | ---: | ---: | ---: |
+| 10 GiB, 69.6 M rows | CSV | 81 s | 44 GiB | 328 MiB |
+| 10 GiB, 69.6 M rows | JSON | 98 s | 56 GiB | 343 MiB |
+| 1 GiB, 7.0 M rows | Excel | 87 s | 1.7 GiB, 7 sheets | 398 MiB |
+
+The test files come from `tools/gen-testdata`: 15 columns of every common type,
+Zstd compression, row groups of 256K rows. See
+[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#benchmarks) for how to reproduce them.
+
+## Keyboard shortcuts
+
+| Keys | Action |
+| --- | --- |
+| Ctrl+O | Open a file |
+| Ctrl+F | Add a filter |
+| Ctrl+E | Export |
+| Ctrl+B | Show or hide the schema |
+| Ctrl+G | Go to page |
+| Alt+← / Alt+→ | Previous / next page |
+| Alt+Home / Alt+End | First / last page |
+| Ctrl+C | Copy the cell value |
+| Ctrl+/ | All shortcuts |
+| Ctrl+W | Close the window |
+
+## Building from source
 
 ```sh
-cargo run -p gen-icon    # пишет assets/icons/parket.svg, parket-small.svg, parket-{16..512}.png
+git clone https://github.com/orenvadi/parketer
+cd parketer
+cargo run --release -p parketer-app -- data.parquet
 ```
 
-16 и 32 px рисуются из упрощённого варианта (`parket-small.svg`: крупнее
-доски, сетка 2×2 толще), чтобы картинка читалась. Окно получает иконку через
-`app_id = "parket"` (Wayland берёт её из `parket.desktop` и темы иконок) и
-`WindowOptions.icon` (X11). Под Wayland иконка появляется после
-`just install-desktop`.
+You need Rust 1.85 or newer; on Linux also the Vulkan, xkbcommon, Wayland and
+fontconfig development packages. Everything else (project layout, test data,
+the inspection CLI, packaging and releases) is in
+[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
-### Фильтры
+## Contributing
 
-«+ Добавить фильтр» над таблицей (или Ctrl+F) открывает строку
-«колонка ▾ · условие ▾ · значение · Применить · Отмена». Неверное значение
-подсвечивается красным с подсказкой, «Применить» тогда неактивна. Применённый
-фильтр — плашка «колонка оператор «значение» ×»; условия объединяются через И.
-Справа — «Найдено: N» (пока идёт подсчёт — «считаем… N%») и «Сбросить».
+Bug reports and pull requests are welcome. Before sending a change, run
+`just check` (build, tests, clippy and rustfmt).
 
-Фильтр просматривает весь файл в фоне. Пока не найдено 1000 строк, поверх
-таблицы видно «Применяем фильтр… просмотрено N%» и кнопка «Отменить» (она
-возвращает то, что было на экране). Первая страница результата появляется, как
-только найдено 1000 строк, а итог досчитывается дальше. В режиме фильтра «№» —
-номер строки в файле, а «Строки a–b из N» и страницы считаются по результату.
+## License
 
-| Тип колонки                                   | Условия                                  |
-| --------------------------------------------- | ---------------------------------------- |
-| Текст                                         | =, ≠, содержит, пусто, не пусто          |
-| Целые, дробные, decimal, дата, время, дата и время | =, ≠, >, ≥, <, ≤, пусто, не пусто   |
-| Да/нет                                        | = (true / false), пусто, не пусто        |
-| Структура, список, словарь, двоичные данные   | пусто, не пусто                          |
+Parketer is made by **Nursultan Baktybekov** ([@orenvadi](https://github.com/orenvadi))
+and is available under either of
 
-Правила сравнения:
+- [MIT license](LICENSE-MIT)
+- [Apache License, Version 2.0](LICENSE-APACHE)
 
-- NULL («пусто») не проходит ни одно сравнение, кроме «пусто»; «≠ 5» его тоже не
-  находит.
-- Текст: «=» и «≠» — точное совпадение (с учётом регистра; «= » с пустым полем
-  ищет пустые строки). «Содержит» — без учёта регистра, для любых языков
-  (кириллица, «Ё/ё», «ß»).
-- Числа: точка или запятая как десятичный разделитель, пробелы между
-  разрядами допустимы (`1 000,5`). Целые и decimal сравниваются точно, без
-  округлений: на целой колонке `> 2,5` — это `≥ 3`, а `= 2,5` не находит ничего.
-- Дробные (float/double): `0` и `-0` равны. NaN — это значение, а не «пусто»:
-  его находят «≠ x» (для любого числа x) и «= NaN»; `>`, `<`, `≥`, `≤` NaN не
-  находят и с NaN в поле не применяются. `inf` / `-inf` работают.
-- Даты и время: `ГГГГ-ММ-ДД`, `ГГГГ-ММ-ДД ЧЧ:ММ`, `ГГГГ-ММ-ДД ЧЧ:ММ:СС`, с долями
-  секунды `ЧЧ:ММ:СС.ммм` (вместо пробела можно `T`); для колонки времени —
-  `ЧЧ:ММ[:СС]`. Значение означает весь названный период: `= 2024-03-01` — любой
-  момент этого дня, `> 2024-03-01` — начиная со следующего дня, `= 2024-03-01 10:15` —
-  эта минута. Время трактуется в часовом поясе колонки (`timestamp(ms, Europe/Moscow)`
-  — по Москве); у timestamp без пояса — как записано.
-
-Как это устроено: условия компилируются в сравнения Arrow
-(`parket_core::filter`), файл просматривается по row groups в несколько потоков
-(до 8, у каждого свой дескриптор файла), читаются только колонки из условий.
-Row groups, которые по статистике футера (min/max, число NULL) не могут дать
-совпадений, пропускаются без чтения. Для каждого row group хранится число
-совпадений и битовая карта строк, поэтому любая страница результата читается
-сразу. Отмена срабатывает в пределах одного пакета (8192 строки).
-
-### Экспорт
-
-«Экспорт…» в панели инструментов (или Ctrl+E) открывает окно: формат CSV,
-Excel или JSON (с описанием каждого) и «Сохранить в» — по умолчанию папка
-исходного файла, то же имя, новое расширение. «Изменить…» открывает системный
-диалог сохранения (через xdg-desktop-portal), он сам спрашивает о замене
-существующего файла; если файл по пути по умолчанию уже есть, окно предупреждает,
-что он будет заменён. **Выгружается весь файл целиком, фильтры не применяются.**
-
-Экспорт идёт в фоне, таблицу можно листать. Внизу полоса «Экспорт в CSV · 37 % ·
-4 618 000 из 12 483 920 строк · осталось ~2 мин» с кнопкой «Отменить»; «Экспорт…»
-в это время неактивна (один экспорт на окно). По окончании — «Готово · Сохранено:
-имя.csv» с кнопками «Показать в папке» (OpenURI портала, иначе `xdg-open` на папку)
-и ×. Ошибка — понятным текстом («нет прав на запись в эту папку», «не хватает
-места на диске», «папка для сохранения не найдена»…). Закрытие окна во время
-экспорта спрашивает «Экспорт ещё идёт. Остановить и закрыть?».
-
-Файл пишется во временный `.имя.csv.parket-part` рядом с целевым и в конце
-переименовывается поверх него. При отмене или ошибке временный файл удаляется, а
-прежний файл с тем же именем остаётся нетронутым.
-
-| Формат | Правила |
-| ------ | ------- |
-| CSV    | RFC 4180 с разделителем `;`, UTF-8 с BOM, строки через CRLF, первая строка — заголовок. Поле в кавычках, если в нём есть `;`, `"`, CR или LF; кавычка внутри удваивается. NULL — пустое поле (как и пустая строка). Числа с точкой, даты и время ISO 8601 (`2024-01-01T06:00:00.123+06:00`, UTC — с `Z`), bool — `true`/`false`, двоичные — base64, struct/list/map — JSON-строка. |
-| JSON   | Массив объектов `[{…},\n{…}]`, по объекту на строку, UTF-8 без BOM. NULL — `null`; целые (включая int64) и decimal — точные числа без округления; дробные — числа, но **NaN и ±Infinity — `null`** (в JSON их нет); bool — `true`/`false`; даты и время — ISO-строки; двоичные — base64-строка; struct/list/map — строка с их JSON. |
-| Excel  | `.xlsx`, листы «Данные 1», «Данные 2», … по 1 000 000 строк данных; на каждом листе жирный закреплённый заголовок. NULL — пустая ячейка. Целые — числа, пока ≤ 2^53 по модулю, больше — текстом; decimal — числа (с форматом на все знаки после запятой), если значащих цифр ≤ 15, иначе текстом; дробные — числа, NaN и ±inf — текстом. Даты, время и timestamp — настоящие даты Excel с форматом (`yyyy-mm-dd`, `yyyy-mm-dd hh:mm:ss[.000]`, `hh:mm:ss`), с точностью до миллисекунды; timestamp с поясом — время в поясе колонки (в Excel поясов нет); годы вне 1900–9999 — ISO-текстом. Текст длиннее 32 767 символов обрезается; bool — логические значения Excel; двоичные — base64; struct/list/map — JSON-текстом. Если строк больше 5 000 000, окно экспорта предупреждает: «N строк займут K листов. Excel может не открыть такой большой файл». |
-
-Как это устроено (`parket_core::export`): файл режется на куски по 16 384 строки
-(внутри row group через `RowSelection`, с offset index лишние страницы не читаются),
-до 8 потоков читают и форматируют куски, один поток пишет их по порядку. Вперёд
-пишущего потока уходит не больше двух кусков на поток, поэтому память не растёт с
-размером файла. Excel пишется через `rust_xlsxwriter` в режиме constant memory:
-строки листов копятся во временных файлах (в папке назначения, а не в `/tmp`,
-который часто в памяти) и упаковываются в `.xlsx` в конце (уровень сжатия 3,
-ZIP64). Отмена срабатывает в пределах одного пакета (4096 строк); `.xlsx`, который
-уже упаковывается, сначала допаковывается, потом удаляется.
-
-## Тестовые данные
-
-Генератор пишет файлы в `~/parket-testdata` (вне git):
-
-```sh
-just testdata                         # основной файл 1 ГБ + все малые варианты
-just testdata --size 5GB --only main  # только основной файл 5 ГБ
-cargo run --release -p gen-testdata -- --help
-```
-
-| Файл                       | Что внутри                                                         |
-| -------------------------- | ------------------------------------------------------------------ |
-| `main_<size>.parquet`      | `--size` (по умолчанию 1GB), row group по 256K строк, индекс страниц (column + offset index) |
-| `no_page_index.parquet`    | `--aux-size` (64MB), статистика только по column chunk, без индекса страниц |
-| `single_row_group.parquet` | `--aux-size`, всё в одном row group                                 |
-| `empty.parquet`            | полная схема, 0 строк                                               |
-| `corrupt_footer.parquet`   | валидный файл с обрезанным футером                                  |
-| `not_parquet.parquet`      | CSV-текст с расширением `.parquet`                                  |
-| `MANIFEST.txt`             | строки, row group, байты и время каждого запуска (дописывается)     |
-
-Размеры: `1GB`, `500MB`, `64MiB`, `1.5G` — единицы двоичные (1GB = 1024³ байт), размер
-приблизительный. Другие параметры: `--null-ratio` (доля NULL, по умолчанию 0.1),
-`--row-group-rows`, `--compression none|snappy|zstd` (по умолчанию zstd), `--seed`.
-
-Колонки: `id` int64, `int32_col`, `double_col` (с NaN, ±inf, −0.0), `decimal_12_2`,
-`decimal_38_10`, `ts_ms_utc` timestamp(ms, UTC), `date_col` date32 (1900–2100),
-`bool_col`, `category` (мало значений), `name` (кириллица, CJK, эмодзи), `long_text`
-(изредка строки по 100–300 КБ), `payload` binary, `address` struct,
-`items` list<struct<sku, qty, price decimal(12,2)>>, `tags` map<string, string>.
-Данные детерминированы для заданного `--seed`.
-
-## Ядро чтения и CLI
-
-```sh
-just inspect info ~/parket-testdata/main_1GB.parquet           # сведения, row groups, схема
-just inspect info FILE --row-groups --lang en                  # все row groups, по-английски
-just inspect page ~/parket-testdata/main_1GB.parquet 3000      # страница 3000 (по 1000 строк)
-just inspect page FILE 0 --rows 3 --vertical --width 200       # строки «колонка = значение»
-just inspect bench ~/parket-testdata/main_10GB.parquet         # время и пиковая память
-just inspect info ~/parket-testdata/corrupt_footer.parquet     # пример ошибки
-just inspect filter FILE -w "category = розница" -w "double_col > 0"  # замер фильтра
-just inspect export ~/parket-testdata/main_1GB.parquet csv -o /tmp/out.csv  # замер экспорта (csv, xlsx, json)
-```
-
-Условия `filter`: `колонка оператор значение`, операторы `= != > >= < <= contains null notnull`.
-
-Основное API `parket-core`:
-
-- `ParquetFile::open(path)` читает только футер и offset index; `info()` возвращает
-  строки, row groups с накопленными смещениями, сжатие, наличие индекса страниц и
-  дерево схемы (`TypeNode`: понятное название RU/EN, тип вроде `decimal(12,2)`, тип Parquet).
-- `read_page(offset, limit)` / `read_page_number(n, size)` читают не больше 1000 строк:
-  только нужные row groups, внутри — `RowSelection`; при наличии offset index
-  ненужные страницы не читаются и не распаковываются.
-- `Page::cell(row, col, &FormatOptions)` даёт текст ячейки (`None` = NULL).
-  `FormatOptions::export()` выводит binary в base64.
-- Ошибки `ParketError`: `kind` (не найден, нет доступа, папка, не Parquet, повреждён,
-  зашифрован, не поддерживается, ввод-вывод), `message(Lang)` и технические `details`.
-
-### Замеры (этап 1)
-
-Release-сборка, NVMe, тёплый кэш ОС (кэш не сбрасывался). Страница = 1000 строк ×
-15 колонок, каждая ячейка форматируется в текст, как это делал бы интерфейс.
-«Случайная» — среднее и максимум по 10 случайным страницам. Лучший из двух прогонов.
-
-| Файл                               | Размер  | Row groups | Открытие | Открытие + 1-я стр. | Случайная (ср./макс.) | Последняя | Пик RSS |
-| ---------------------------------- | ------- | ---------- | -------- | ------------------- | --------------------- | --------- | ------- |
-| main_1GB                           | 1,0 ГиБ | 27         | 1 мс     | 20 мс               | 19 / 26 мс            | 3 мс      | 29 МиБ  |
-| main_5GB                           | 5,0 ГиБ | 133        | 3 мс     | 16 мс               | 18 / 22 мс            | 5 мс      | 30 МиБ  |
-| main_10GB                          | 10 ГиБ  | 266        | 8 мс     | 29 мс               | 17 / 25 мс            | 3 мс      | 34 МиБ  |
-| aux-1GB/no_page_index              | 1,0 ГиБ | 99         | 1 мс     | 14 мс               | 10 / 12 мс            | 8 мс      | 26 МиБ  |
-| aux-1GB/single_row_group           | 1,0 ГиБ | 1          | 1 мс     | 18 мс               | 6 / 7 мс              | 4 мс      | 28 МиБ  |
-
-Цели: первая страница ≤ 2 с, любая другая ≤ 1 с, пик памяти ≤ 500 МБ.
-
-### Замеры фильтров (этап 3)
-
-Release-сборка, NVMe, тёплый кэш ОС, 20 потоков ЦП (сканирование — до 8 потоков).
-«1-я страница» — от запуска фильтра до готовой первой страницы (1000 строк), «полный
-проход» — до итогового «Найдено». Замер: `just inspect filter FILE -w "…"`.
-
-| Файл       | Фильтр | Найдено | 1-я страница | Полный проход | Пик RSS |
-| ---------- | ------ | ------- | ------------ | ------------- | ------- |
-| main_1GB   | `long_text содержит щётка` | 3 477 940 | 257 мс | 832 мс | 120 МиБ |
-| main_1GB   | `long_text содержит zzzz` | 0 | 620 мс | 620 мс | 106 МиБ |
-| main_1GB   | `name содержит INDEX` | 261 131 | 66 мс | 116 мс | 35 МиБ |
-| main_1GB   | `int32_col > 1000000000` | 1 675 143 | 28 мс | 63 мс | 45 МиБ |
-| main_1GB   | `category = розница И double_col > 0` | 521 431 | 42 мс | 47 мс | 45 МиБ |
-| main_5GB   | `long_text содержит щётка` | 17 393 959 | 231 мс | 3,1 с | 130 МиБ |
-| main_5GB   | `long_text содержит zzzz` | 0 | 3,2 с | 3,2 с | 116 МиБ |
-| main_5GB   | `name содержит INDEX` | 1 305 877 | 79 мс | 571 мс | 37 МиБ |
-| main_5GB   | `int32_col > 1000000000` | 8 376 973 | 23 мс | 271 мс | 47 МиБ |
-| main_5GB   | `category = розница И double_col > 0` | 2 611 048 | 65 мс | 510 мс | 61 МиБ |
-| main_10GB  | `long_text содержит щётка` | 34 758 657 | 232 мс | 6,8 с | 139 МиБ |
-| main_10GB  | `long_text содержит zzzz` | 0 | 6,5 с | 6,5 с | 114 МиБ |
-| main_10GB  | `name содержит INDEX` | 2 611 356 | 71 мс | 1,2 с | 46 МиБ |
-| main_10GB  | `int32_col > 1000000000` | 16 741 512 | 36 мс | 537 мс | 57 МиБ |
-| main_10GB  | `category = розница И double_col > 0` | 5 217 458 | 60 мс | 986 мс | 63 МиБ |
-
-`long_text` — длинный текст (сотни символов, смесь языков), поэтому «содержит» по нему
-самый тяжёлый случай; «zzzz» не находится нигде, и первая страница («Ничего не
-найдено») появляется только после полного прохода. Пропуск row groups по статистике:
-`id > 69000000` на main_10GB пропускает 263 из 266 row groups, весь фильтр — 31 мс.
-
-### Замеры экспорта (этап 4)
-
-Release-сборка, NVMe, тёплый кэш ОС, 20 потоков ЦП (чтение и форматирование —
-до 8 потоков). Время — от старта до готового файла, включая `fsync` (CSV/JSON) и
-упаковку (Excel). Замер: `just inspect export FILE csv|json|xlsx -o OUT`.
-
-| Файл      | Строк      | Формат | Время  | Из них упаковка | Размер результата | Пик RSS |
-| --------- | ---------- | ------ | ------ | --------------- | ----------------- | ------- |
-| main_1GB  | 6 963 200  | CSV    | 8,7 с  | —               | 4,4 ГиБ           | 288 МиБ |
-| main_1GB  | 6 963 200  | JSON   | 9,6 с  | —               | 5,6 ГиБ           | 296 МиБ |
-| main_1GB  | 6 963 200  | Excel  | 87 с   | 39 с            | 1,7 ГиБ (7 листов) | 398 МиБ |
-| main_5GB  | 34 848 768 | CSV    | 43 с   | —               | 22,0 ГиБ          | 320 МиБ |
-| main_5GB  | 34 848 768 | JSON   | 46 с   | —               | 27,8 ГиБ          | 329 МиБ |
-| main_10GB | 69 648 384 | CSV    | 81 с   | —               | 44,0 ГиБ          | 328 МиБ |
-| main_10GB | 69 648 384 | JSON   | 98 с   | —               | 55,7 ГиБ          | 343 МиБ |
-
-Цель по памяти — ≤ 500 МБ; она не зависит от размера файла. Excel медленнее всех:
-ячейки пишет один поток, а `.xlsx` в конце упаковывается тоже одним потоком.
-
-## Проверка
-
-```sh
-just check
-```
-
-Выполняет `cargo build`, `cargo test`, `cargo clippy -- -D warnings` и `cargo fmt --check`
-для всего workspace.
-
-Для ручной проверки фильтров без набора текста отладочная сборка понимает
-`PARKET_DEBUG_FILTER="id > 5; editor:name contains x"`: условия через `;`
-применяются сразу после открытия, а `editor:…` заполняет строку фильтра.
-Экспорт: `PARKET_DEBUG_EXPORT=dialog` (или `dialog:xlsx`) открывает окно экспорта,
-`PARKET_DEBUG_EXPORT=csv:/путь/out.csv` сразу запускает выгрузку.
-Меню и окна этапа 5: `PARKET_DEBUG_MENU=settings` (меню-шестерёнка открыто),
-`shortcuts` или `about`; вместе с `PARKET_LANG` и `PARKET_THEME` — для скриншотов.
+at your option.

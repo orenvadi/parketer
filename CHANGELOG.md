@@ -1,52 +1,80 @@
-# Изменения
+# Changelog
 
-## 1.0.0 — первый выпуск (Linux x86_64)
+## 1.1.0: Windows, macOS and a new name
 
-Parket — нативный просмотрщик и конвертер Parquet-файлов любого размера.
+The app is now called **Parketer**, and it runs on Windows and macOS too.
 
-### Открытие и окна
-- Открытие кнопкой, Ctrl+O, перетаскиванием и из командной строки
-  (`parket a.parquet b.parquet`); один файл — одно окно.
-- Читается только футер: файлы в десятки гигабайт открываются за доли секунды,
-  в память целиком не загружаются.
-- Пустое окно с зоной перетаскивания и пятью недавними файлами.
-- Понятные экраны ошибок (не Parquet, повреждён, нет доступа, зашифрован,
-  неподдерживаемое сжатие) с «Подробнее» и «Скопировать детали».
-- Жёлтая полоса, если файл изменился или удалён на диске, и «Открыть заново».
+### Platforms
+- Windows x64: an `.msi` that installs for the current user without
+  administrator rights, with a Start menu shortcut and “Open with” for
+  `.parquet`. The app has its icon and no console window.
+- macOS on Apple Silicon: a `.dmg` with `Parketer.app`, registered for
+  `.parquet` files.
+- Windows and macOS use the system title bar and window buttons.
+- Release files are named `parketer-<version>-<os>-<arch>`.
 
-### Просмотр
-- Таблица по 1000 строк на странице, закреплённая шапка с типами, сквозной номер
-  строки, изменение ширины колонок, карточка полного значения по двойному клику.
-- Навигация по страницам: кнопки, поле номера, Alt+←/→, Alt+Home/End, Ctrl+G.
-- Панель схемы: число строк, колонок, сжатие, понятные и технические типы,
-  раскрытие вложенных типов; Ctrl+B.
-- Копирование значения (Ctrl+C) и строки в JSON.
+### Renamed to Parketer
+- The app, binary (`parketer`), desktop file, icons and installers.
+- Settings move from `~/.config/parket/` to `~/.config/parketer/` on first
+  start (`%APPDATA%\parketer\` on Windows).
+- `just install-desktop` removes what 1.0 installed under the old name.
+- Environment variables are now `PARKETER_*`.
 
-### Фильтры
-- Условия по колонкам без SQL, через «И»: =, ≠, содержит, >, ≥, <, ≤, пусто,
-  не пусто; true / false для логических на любом языке.
-- Параллельное сканирование в фоне с прогрессом и отменой; первая страница
-  результата — как только найдено 1000 строк.
+### Other
+- About shows the author and a link to the project on GitHub.
+- Licensed under MIT OR Apache-2.0.
+- A website at <https://orenvadi.github.io/parketer/>, a new README in English
+  and Russian, and a developer guide in `docs/DEVELOPMENT.md`.
+- CI on every push; installers for all three platforms are built on a tag.
 
-### Экспорт
-- Весь файл в CSV («;», UTF-8 с BOM, CRLF), Excel (по 1 000 000 строк на лист)
-  и JSON, потоково и в фоне, с прогрессом, оценкой времени и отменой.
-- Недописанный файл удаляется при отмене и ошибке; закрытие окна во время
-  экспорта спрашивает подтверждение.
+## 1.0.0: first release (Linux x86_64)
 
-### Настройки и оформление
-- Меню-шестерёнка: язык (Русский / English), тема (системная / светлая / тёмная),
-  «Горячие клавиши» (Ctrl+/), «О программе»; применяется сразу во всех окнах
-  и сохраняется в `~/.config/parket/settings.json`.
-- Своя полоса заголовка там, где композитор не рисует рамку (GNOME).
-- Иконка: паркет «ёлочкой» с карточкой таблицы.
+Parket, a native viewer and converter for Parquet files of any size.
 
-### Сборка
-- AppImage x86_64 (`just appimage`), установка для пользователя
-  (`just install-desktop`) с пунктом меню, иконками и «Открыть с помощью» для
+### Opening files and windows
+- Open with a button, Ctrl+O, drag and drop or from the command line
+  (`parket a.parquet b.parquet`); one file per window.
+- Only the footer is read: files of tens of gigabytes open in a fraction of a
+  second and are never loaded into memory whole.
+- An empty window with a drop zone and the five most recent files.
+- Clear error screens (not Parquet, corrupt, no permission, encrypted,
+  unsupported compression) with “Details” and “Copy details”.
+- A yellow bar when the file changes or is deleted on disk, with “Reopen”.
+
+### Viewing
+- A table of 1,000 rows per page, a sticky header with types, a row number,
+  resizable columns, and a card with the full value on double click.
+- Page navigation: buttons, a page number field, Alt+←/→, Alt+Home/End, Ctrl+G.
+- A schema panel: rows, columns, compression, friendly and technical types,
+  expandable nested types; Ctrl+B.
+- Copy a value (Ctrl+C) or a row as JSON.
+
+### Filters
+- Conditions on columns without SQL, combined with AND: =, ≠, contains, >, ≥,
+  <, ≤, empty, not empty; true / false for booleans in any language.
+- A parallel background scan with progress and cancel; the first page of
+  results appears as soon as 1,000 rows are found.
+
+### Export
+- The whole file to CSV (`;`, UTF-8 with BOM, CRLF), Excel (1,000,000 rows per
+  sheet) and JSON, streamed in the background with progress, time left and
+  cancel.
+- A partly written file is removed on cancel or error; closing the window
+  during an export asks first.
+
+### Settings and look
+- A gear menu: language (Russian / English), theme (system / light / dark),
+  keyboard shortcuts (Ctrl+/) and About; applied at once in every window and
+  saved in `~/.config/parket/settings.json`.
+- The app's own title bar where the compositor draws no frame (GNOME).
+- An icon: herringbone parquet with a table card.
+
+### Packaging
+- An x86_64 AppImage (`just appimage`) and a per-user install
+  (`just install-desktop`) with a menu entry, icons and “Open with” for
   `.parquet`.
 
-### Известные ограничения
-- Только Linux x86_64; Windows (.msi) и macOS (.dmg) — позже.
-- Приложение не подписано.
-- Экспортируется только весь файл, без учёта фильтров; сортировки нет.
+### Known limitations
+- Linux x86_64 only.
+- Not code-signed.
+- Export always covers the whole file, filters are not applied; no sorting.
