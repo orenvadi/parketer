@@ -8,7 +8,7 @@ themes, in English and Russian.
 - [ ] `just check` passes; CI is green on `main`.
 - [ ] The version is bumped in `Cargo.toml` and `assets/parketer.desktop`;
       `CHANGELOG.md` has the release.
-- [ ] The tag's release workflow built all three installers and made a draft
+- [ ] The tag's release workflow built all three installers and published the
       release with `parketer-<version>-linux-x86_64.AppImage`,
       `parketer-<version>-windows-x86_64.msi` and
       `parketer-<version>-macos-arm64.dmg`.

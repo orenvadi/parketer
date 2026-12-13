@@ -333,7 +333,7 @@ None of the installers is code-signed or notarized yet.
 - `.github/workflows/ci.yml` runs fmt, clippy and the tests on Linux for every
   push and pull request.
 - `.github/workflows/release.yml` builds the three installers on a `v*` tag and
-  attaches them to a **draft** GitHub Release. A push that changes the
+  publishes them as a GitHub Release. A push that changes the
   packaging (`tools/package/**` or the workflow) builds them too, as workflow
   artifacts only.
 - `.github/workflows/pages.yml` publishes `site/` to GitHub Pages when it
@@ -342,8 +342,8 @@ None of the installers is code-signed or notarized yet.
 To release: bump `version` in the root `Cargo.toml` (and
 `X-AppImage-Version` in `assets/parketer.desktop`), update `CHANGELOG.md`, go
 through [the release checklist](release-checklist.md), then
-`git tag vX.Y.Z && git push origin vX.Y.Z`. Check the draft release and publish
-it.
+`git tag vX.Y.Z && git push origin vX.Y.Z`. The release appears when all three
+builds pass.
 
 ## Debugging switches
 
