@@ -81,10 +81,18 @@ pub(crate) fn compile(schema: &SchemaRef, c: &Condition) -> Result<Compiled, Con
         .get(c.column)
         .ok_or(ConditionError::NoSuchColumn)?;
     let data_type = unwrap_dictionary(field.data_type());
-    if !Op::for_type(data_type).contains(&c.op) {
+    // UUIDs are compared as their canonical text (see `Compiled::evaluate`).
+    let is_uuid = crate::uuid::is_uuid(field);
+    let allowed = if is_uuid {
+        Op::for_category(crate::types::TypeCategory::Uuid)
+    } else {
+        Op::for_type(data_type)
+    };
+    if !allowed.contains(&c.op) {
         return Err(ConditionError::Operator);
     }
     let eval_type = match data_type {
+        _ if is_uuid => DataType::Utf8,
         DataType::Float16 => DataType::Float32,
         other => other.clone(),
     };
@@ -97,6 +105,10 @@ pub(crate) fn compile(schema: &SchemaRef, c: &Condition) -> Result<Compiled, Con
             let value = c.value.as_str();
             let v = |e: ValueError| ConditionError::Value(e);
             match &eval_type {
+                _ if is_uuid && c.op != Op::Contains => {
+                    let text = crate::uuid::normalize(value).ok_or(v(ValueError::Uuid))?;
+                    text_expr(&eval_type, c.op, &text).map_err(v)?
+                }
                 DataType::Utf8 | DataType::LargeUtf8 | DataType::Utf8View => {
                     text_expr(&eval_type, c.op, value).map_err(v)?
                 }
@@ -119,7 +131,8 @@ pub(crate) fn compile(schema: &SchemaRef, c: &Condition) -> Result<Compiled, Con
     Ok(Compiled {
         column: c.column,
         name: field.name().clone(),
-        has_stats: !data_type.is_nested(),
+        // UUID statistics are bytes, not the text being compared.
+        has_stats: !data_type.is_nested() && !is_uuid,
         eval_type,
         expr,
         exclude_nan,
@@ -485,6 +498,10 @@ impl Compiled {
     pub fn evaluate(&self, column: &ArrayRef) -> Result<BooleanBuffer, ArrowError> {
         let column = if column.data_type() == &self.eval_type {
             column.clone()
+        } else if matches!(column.data_type(), DataType::FixedSizeBinary(16))
+            && self.eval_type == DataType::Utf8
+        {
+            Arc::new(crate::uuid::to_text_array(column.as_ref()))
         } else {
             cast(column, &self.eval_type)?
         };

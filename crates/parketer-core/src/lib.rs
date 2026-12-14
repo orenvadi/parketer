@@ -7,7 +7,8 @@
 //! - [`filter`] runs AND-ed conditions over the file in the background
 //!   ([`FilterScan`]) and serves pages of the result.
 //! - [`export`] writes the whole file to CSV, JSON or Excel in the background.
-//! - [`format`] turns cells into display text (and base64 for export).
+//! - [`format`] turns cells into display text (and base64 for export);
+//!   UUID columns become canonical text ([`uuid`]).
 //! - [`ParketerError`] classifies failures with RU/EN messages.
 
 pub mod error;
@@ -17,6 +18,7 @@ pub mod filter;
 pub mod format;
 pub mod page;
 pub mod types;
+pub mod uuid;
 
 pub use error::{ErrorKind, ParketerError};
 pub use export::{

@@ -18,6 +18,8 @@ pub enum TypeCategory {
     Timestamp,
     Duration,
     Binary,
+    /// `FIXED_LEN_BYTE_ARRAY(16)` with the UUID logical type: shown as text.
+    Uuid,
     List,
     Struct,
     Map,
@@ -51,6 +53,16 @@ impl TypeCategory {
         }
     }
 
+    /// Like [`TypeCategory::of`], but also tells UUID columns from other
+    /// binary ones (that needs the field's extension metadata).
+    pub fn of_field(field: &Field) -> Self {
+        if crate::uuid::is_uuid(field) {
+            Self::Uuid
+        } else {
+            Self::of(field.data_type())
+        }
+    }
+
     /// Friendly name for the schema panel.
     pub fn label(self, lang: Lang) -> &'static str {
         use TypeCategory::*;
@@ -65,6 +77,7 @@ impl TypeCategory {
             Timestamp => lang.pick("Дата и время", "Date & time"),
             Duration => lang.pick("Интервал", "Duration"),
             Binary => lang.pick("Двоичные данные", "Binary"),
+            Uuid => "UUID",
             List => lang.pick("Список", "List"),
             Struct => lang.pick("Структура", "Struct"),
             Map => lang.pick("Словарь", "Map"),
@@ -108,7 +121,10 @@ impl TypeNode {
         };
         Self {
             name: field.name().clone(),
-            category: TypeCategory::of(data_type),
+            category: match field.data_type() {
+                DataType::Dictionary(..) => TypeCategory::of(data_type),
+                _ => TypeCategory::of_field(field),
+            },
             type_name: type_name(data_type),
             parquet_type: None,
             nullable: field.is_nullable(),

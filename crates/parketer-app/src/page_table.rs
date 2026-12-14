@@ -155,6 +155,8 @@ fn width(category: TypeCategory) -> f32 {
         TypeCategory::Date | TypeCategory::Time => 120.,
         TypeCategory::Timestamp => 220.,
         TypeCategory::Text | TypeCategory::Binary => 200.,
+        // 36 characters: the whole UUID fits.
+        TypeCategory::Uuid => 300.,
         TypeCategory::List | TypeCategory::Struct | TypeCategory::Map => 260.,
         _ => 150.,
     }

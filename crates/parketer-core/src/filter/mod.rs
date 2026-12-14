@@ -72,7 +72,7 @@ impl Op {
     pub fn for_category(category: TypeCategory) -> &'static [Op] {
         use TypeCategory::*;
         match category {
-            Text => &[Op::Eq, Op::Ne, Op::Contains, Op::IsNull, Op::NotNull],
+            Text | Uuid => &[Op::Eq, Op::Ne, Op::Contains, Op::IsNull, Op::NotNull],
             Integer | Float | Decimal | Date | Time | Timestamp => &[
                 Op::Eq,
                 Op::Ne,
