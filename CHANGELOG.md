@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.2.0: UUID as text
 
 - UUID columns (`FIXED_LEN_BYTE_ARRAY(16)` with the UUID logical type) are
   shown as `123e4567-e89b-12d3-a456-426614174000` instead of “16 bytes”: in

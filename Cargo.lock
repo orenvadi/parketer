@@ -2450,7 +2450,7 @@ dependencies = [
 
 [[package]]
 name = "gen-icon"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "anyhow",
  "resvg",
@@ -2458,7 +2458,7 @@ dependencies = [
 
 [[package]]
 name = "gen-testdata"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "anyhow",
  "arrow",
@@ -5641,7 +5641,7 @@ dependencies = [
 
 [[package]]
 name = "parketer-app"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "arrow",
  "chrono",
@@ -5657,7 +5657,7 @@ dependencies = [
 
 [[package]]
 name = "parketer-core"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "arrow",
  "base64 0.22.1",
@@ -5672,7 +5672,7 @@ dependencies = [
 
 [[package]]
 name = "parketer-inspect"
-version = "1.1.0"
+version = "1.2.0"
 dependencies = [
  "clap",
  "parketer-core",
