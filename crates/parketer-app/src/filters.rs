@@ -35,7 +35,7 @@ impl SelectItem for Choice {
 pub type ChoiceSelect = Entity<SelectState<Vec<Choice>>>;
 
 fn category(schema: &Schema, column: usize) -> TypeCategory {
-    TypeCategory::of(schema.field(column).data_type())
+    TypeCategory::of_field(schema.field(column))
 }
 
 fn op_choices(schema: &Schema, column: usize, lang: Lang) -> Vec<Choice> {
@@ -52,6 +52,7 @@ fn op_choices(schema: &Schema, column: usize, lang: Lang) -> Vec<Choice> {
 pub fn placeholder(category: TypeCategory) -> &'static str {
     match category {
         TypeCategory::Text => t(T::HintText),
+        TypeCategory::Uuid => "123e4567-e89b-12d3-a456-426614174000",
         TypeCategory::Date => t(T::HintDate),
         TypeCategory::Timestamp => t(T::HintDateTime),
         TypeCategory::Time => t(T::HintTime),

@@ -10,6 +10,7 @@ use parquet::arrow::arrow_reader::{ParquetRecordBatchReaderBuilder, RowSelection
 use crate::error::ParketerError;
 use crate::file::ParquetFile;
 use crate::format::{FormatOptions, format_cell, row_json};
+use crate::uuid;
 
 /// Largest page the UI shows at once.
 pub const MAX_PAGE_ROWS: usize = 1000;
@@ -159,12 +160,13 @@ impl ParquetFile {
     }
 }
 
-/// Schema with top-level dictionary columns replaced by their value type.
+/// Schema with top-level dictionary columns replaced by their value type
+/// and UUID columns by text.
 fn display_schema(schema: &SchemaRef) -> SchemaRef {
     if !schema
         .fields()
         .iter()
-        .any(|f| matches!(f.data_type(), DataType::Dictionary(..)))
+        .any(|f| matches!(f.data_type(), DataType::Dictionary(..)) || uuid::is_uuid(f))
     {
         return schema.clone();
     }
@@ -173,13 +175,15 @@ fn display_schema(schema: &SchemaRef) -> SchemaRef {
         .iter()
         .map(|f| match f.data_type() {
             DataType::Dictionary(_, value) => f.as_ref().clone().with_data_type(*value.clone()),
+            _ if uuid::is_uuid(f) => Field::new(f.name(), DataType::Utf8, f.is_nullable()),
             _ => f.as_ref().clone(),
         })
         .collect();
     Arc::new(Schema::new_with_metadata(fields, schema.metadata().clone()))
 }
 
-/// Decodes top-level dictionary columns, so that formatting reads values directly.
+/// Decodes top-level dictionary columns and turns UUID columns into text,
+/// so that formatting and export read values directly.
 pub(crate) fn undictionary(batch: RecordBatch) -> Result<RecordBatch, arrow::error::ArrowError> {
     let schema = display_schema(batch.schema_ref());
     if Arc::ptr_eq(&schema, batch.schema_ref()) {
@@ -188,10 +192,13 @@ pub(crate) fn undictionary(batch: RecordBatch) -> Result<RecordBatch, arrow::err
     let columns = batch
         .columns()
         .iter()
+        .zip(batch.schema_ref().fields())
         .zip(schema.fields())
-        .map(|(col, field)| -> Result<ArrayRef, _> {
+        .map(|((col, from), field)| -> Result<ArrayRef, _> {
             if col.data_type() == field.data_type() {
                 Ok(col.clone())
+            } else if uuid::is_uuid(from) {
+                Ok(Arc::new(uuid::to_text_array(col.as_ref())))
             } else {
                 cast(col.as_ref(), field.data_type())
             }

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- UUID columns (`FIXED_LEN_BYTE_ARRAY(16)` with the UUID logical type) are
+  shown as `123e4567-e89b-12d3-a456-426614174000` instead of “16 bytes”: in
+  the table, when copying, and in CSV, JSON and Excel export. Filters work on
+  them as on text; “=” accepts a UUID in any case, with or without dashes.
+
 ## 1.1.0: Windows, macOS and a new name
 
 The app is now called **Parketer**, and it runs on Windows and macOS too.

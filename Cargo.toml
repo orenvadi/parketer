@@ -31,6 +31,8 @@ parquet = { version = "60.2.0", default-features = false, features = [
     "lz4",
     "zstd",
     "simdutf8",
+    # UUID columns come with the arrow.uuid extension, so they can be shown as text.
+    "arrow_canonical_extension_types",
 ] }
 chrono = { version = "0.4", default-features = false, features = ["std"] }
 base64 = "0.22"

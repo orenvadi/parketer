@@ -18,6 +18,8 @@ pub enum ValueError {
     Time,
     /// `>`, `<`, `≥`, `≤` with NaN.
     NanOrder,
+    /// "=" / "≠" on a UUID column with text that is not a UUID.
+    Uuid,
 }
 
 impl ValueError {
@@ -42,6 +44,10 @@ impl ValueError {
             ValueError::NanOrder => lang.pick(
                 "NaN можно сравнивать только через = и ≠",
                 "NaN can only be used with = and ≠",
+            ),
+            ValueError::Uuid => lang.pick(
+                "Введите UUID, например 123e4567-e89b-12d3-a456-426614174000",
+                "Enter a UUID, e.g. 123e4567-e89b-12d3-a456-426614174000",
             ),
         }
     }
