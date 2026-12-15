@@ -26,6 +26,7 @@ use parketer_core::{
 use crate::actions::*;
 use crate::app::{self, AppState};
 use crate::export::{self, ExportStatus, Running};
+use crate::file_info;
 use crate::filters::{self, FilterEditor};
 use crate::i18n::{self, T, t};
 use crate::menu;
@@ -1186,6 +1187,15 @@ impl ParketerWindow {
         }
     }
 
+    fn on_file_info(&mut self, _: &ShowFileInfo, window: &mut Window, cx: &mut Context<Self>) {
+        if let Screen::Viewer(v) = &self.screen
+            && !window.has_active_dialog(cx)
+        {
+            let file = v.file.clone();
+            file_info::open(&file, window, cx);
+        }
+    }
+
     fn on_copy_value(&mut self, _: &CopyValue, window: &mut Window, cx: &mut Context<Self>) {
         self.copy_value(window, cx);
     }
@@ -1195,7 +1205,7 @@ impl ParketerWindow {
     }
 }
 
-fn copy_to_clipboard(text: String, window: &mut Window, cx: &mut App) {
+pub(crate) fn copy_to_clipboard(text: String, window: &mut Window, cx: &mut App) {
     cx.write_to_clipboard(ClipboardItem::new_string(text));
     window.push_notification(t(T::Copied), cx);
 }
@@ -1250,6 +1260,7 @@ impl Render for ParketerWindow {
             .on_action(cx.listener(Self::on_add_filter))
             .on_action(cx.listener(Self::on_export))
             .on_action(cx.listener(Self::on_shortcuts))
+            .on_action(cx.listener(Self::on_file_info))
             .on_action(cx.listener(Self::on_copy_value))
             .on_action(cx.listener(Self::on_copy_row))
             .drag_over::<ExternalPaths>(|style, _, _, cx| {
@@ -1470,6 +1481,15 @@ impl ParketerWindow {
                     ),
             )
             .child(div().flex_1())
+            .child(
+                Button::new("file-info")
+                    .outline()
+                    .icon(IconName::Info)
+                    .tooltip(t(T::FileInfoTip))
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.on_file_info(&ShowFileInfo, window, cx)
+                    })),
+            )
             .child(
                 Button::new("open")
                     .outline()
@@ -2383,6 +2403,12 @@ mod tests {
         assert!(cx.update(|window, cx| window.has_active_dialog(cx)));
         keys(cx, "escape");
         assert!(!cx.update(|window, cx| window.has_active_dialog(cx)));
+
+        // Ctrl+I opens the file window, Esc closes it.
+        keys(cx, "ctrl-i");
+        assert!(cx.debug_bounds("file-info").is_some(), "file info shown");
+        keys(cx, "escape");
+        assert!(cx.debug_bounds("file-info").is_none(), "file info closed");
 
         // Ctrl+C in the table copies the selected cell.
         let table = viewer(&view, cx, |v, _| v.table.clone());

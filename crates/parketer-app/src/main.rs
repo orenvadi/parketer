@@ -6,6 +6,7 @@
 mod actions;
 mod app;
 mod export;
+mod file_info;
 mod filters;
 mod i18n;
 mod menu;
