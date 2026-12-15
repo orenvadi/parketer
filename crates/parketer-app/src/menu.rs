@@ -45,6 +45,7 @@ pub const SHORTCUTS: &[(T, &[&str])] = &[
     (T::ScFirstLast, &["Alt+Home", "Alt+End"]),
     (T::ScCopyCell, &["Ctrl+C"]),
     (T::ScToggleSchema, &["Ctrl+B"]),
+    (T::ScFileInfo, &["Ctrl+I"]),
     (T::ScShortcuts, &["Ctrl+/"]),
     (T::ScCloseWindow, &["Ctrl+W"]),
     (T::ScCloseDialog, &["Esc"]),

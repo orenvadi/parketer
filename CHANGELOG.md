@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- “About the file” window (the ⓘ button next to “Open…”, or Ctrl+I) shows
+  what the Parquet footer says, in four tabs: a summary (rows, row groups,
+  sizes, compression, created by, format version, page index), every
+  column with its type, size, null count and min/max from the statistics,
+  the row groups, and the key-value metadata with a copy button for each
+  value. Nothing extra is read from disk.
+
 ## 1.2.0: UUID as text
 
 - UUID columns (`FIXED_LEN_BYTE_ARRAY(16)` with the UUID logical type) are

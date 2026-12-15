@@ -196,6 +196,39 @@ texts! {
     ScShortcuts => "Горячие клавиши", "Keyboard shortcuts";
     ScCloseWindow => "Закрыть окно", "Close the window";
     ScCloseDialog => "Закрыть диалог или меню", "Close a dialog or menu";
+    ScFileInfo => "О файле", "About the file";
+    FileInfo => "О файле", "About the file";
+    FileInfoTip => "Схема, группы строк и метаданные файла (Ctrl+I)",
+        "Schema, row groups and file metadata (Ctrl+I)";
+    InfoSummary => "Общее", "Summary";
+    InfoColumns => "Колонки", "Columns";
+    InfoRowGroups => "Группы строк", "Row groups";
+    InfoKeyValue => "Метаданные", "Metadata";
+    InfoRows => "Строк", "Rows";
+    InfoPhysical => "физических", "physical";
+    InfoFileSize => "Размер файла", "File size";
+    InfoData => "Данные", "Data";
+    InfoUncompressed => "без сжатия", "uncompressed";
+    InfoUncompressedSize => "Без сжатия", "Uncompressed";
+    InfoCompression => "Сжатие", "Compression";
+    InfoEncodings => "Кодировки", "Encodings";
+    InfoCreatedBy => "Чем создан", "Created by";
+    InfoFormatVersion => "Версия формата", "Format version";
+    InfoPageIndex => "Индекс страниц", "Page index";
+    IndexFull => "есть", "present";
+    IndexPartial => "частично", "partial";
+    IndexNone => "нет", "none";
+    InfoPath => "Путь", "Path";
+    InfoColumn => "Колонка", "Column";
+    InfoType => "Тип", "Type";
+    InfoSize => "Размер", "Size";
+    InfoNulls => "Пустых (null)", "Nulls";
+    InfoMin => "Мин.", "Min";
+    InfoMax => "Макс.", "Max";
+    InfoGroupNumber => "№", "#";
+    InfoFirstRow => "С какой строки", "First row";
+    InfoNoKeyValue => "В файле нет метаданных «ключ — значение».",
+        "The file has no key-value metadata.";
 }
 
 /// Shortcut for the current language.
@@ -359,6 +392,15 @@ pub fn export_error(error: &parketer_core::ExportError, lang: Lang) -> String {
         None => String::new(),
     };
     format!("{}: {message}", T::ExportFailed.get(lang))
+}
+
+/// "Показаны первые 500 из 1 234" / "Showing the first 500 of 1,234".
+pub fn shown_of(shown: usize, total: usize, lang: Lang) -> String {
+    let (shown, total) = (number(shown as u64, lang), number(total as u64, lang));
+    match lang {
+        Lang::Ru => format!("Показаны первые {shown} из {total}"),
+        Lang::En => format!("Showing the first {shown} of {total}"),
+    }
 }
 
 /// Word after the big row count in the schema panel.

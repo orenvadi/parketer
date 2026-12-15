@@ -1,7 +1,8 @@
 //! Parketer core: everything that does not depend on the UI.
 //!
 //! - [`ParquetFile::open`] reads only the footer (and the offset index, if
-//!   present) and describes the file: [`FileInfo`], schema tree, row groups.
+//!   present) and describes the file: [`FileInfo`], schema tree, row groups;
+//!   [`ParquetFile::details`] adds per-column chunks and key-value metadata.
 //! - [`ParquetFile::read_page`] reads one page of at most [`MAX_PAGE_ROWS`]
 //!   rows, touching only the row groups and pages that hold them.
 //! - [`filter`] runs AND-ed conditions over the file in the background
@@ -11,6 +12,7 @@
 //!   UUID columns become canonical text ([`uuid`]).
 //! - [`ParketerError`] classifies failures with RU/EN messages.
 
+pub mod details;
 pub mod error;
 pub mod export;
 pub mod file;
@@ -20,6 +22,7 @@ pub mod page;
 pub mod types;
 pub mod uuid;
 
+pub use details::{ColumnDetails, FileDetails};
 pub use error::{ErrorKind, ParketerError};
 pub use export::{
     Export, ExportError, ExportErrorKind, ExportFormat, ExportOptions, ExportOutcome,

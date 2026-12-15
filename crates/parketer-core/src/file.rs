@@ -201,7 +201,7 @@ fn read_up_to(file: &mut File, buf: &mut [u8]) -> std::io::Result<usize> {
     Ok(filled)
 }
 
-fn codec_name(compression: Compression) -> &'static str {
+pub(crate) fn codec_name(compression: Compression) -> &'static str {
     match compression {
         Compression::UNCOMPRESSED => "UNCOMPRESSED",
         Compression::SNAPPY => "SNAPPY",
