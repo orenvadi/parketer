@@ -34,6 +34,7 @@ use crate::page_table::{PageCells, PageTable};
 use crate::paging::Pager;
 use crate::settings::SettingsState;
 use crate::titlebar;
+use crate::update;
 use crate::windows::plan_open;
 
 /// Spinners appear only when something takes longer than this.
@@ -1291,6 +1292,9 @@ impl Render for ParketerWindow {
                                 .absolute()
                                 .top_3()
                                 .right_4()
+                                .flex()
+                                .gap_2()
+                                .children(update::button("update", cx))
                                 .child(menu::settings_button("settings")),
                         )
                     }),
@@ -1496,6 +1500,7 @@ impl ParketerWindow {
                     .label(t(T::OpenEllipsis))
                     .on_click(cx.listener(|this, _, window, cx| this.prompt_open(window, cx))),
             )
+            .children(update::button("update", cx))
             .child(menu::settings_button("settings"))
             .child(
                 Button::new("export")
@@ -2304,7 +2309,7 @@ mod tests {
             Settings::load(&file),
             Settings {
                 lang: Lang::En,
-                theme: ThemeChoice::System
+                ..Settings::default()
             }
         );
 
@@ -2325,6 +2330,34 @@ mod tests {
         cx.run_until_parked();
         assert_eq!(langs(cx), (Lang::Ru, Lang::Ru));
         assert_eq!(t(T::Null), "пусто");
+    }
+
+    #[gpui_kit::test]
+    fn update_button_and_menu(cx: &mut TestAppContext) {
+        use crate::update::{Method, Phase, UpdateState};
+        setup(cx);
+        let release = crate::update::tests::release();
+        cx.update(|cx| UpdateState::init_with(Phase::Idle, Method::Manual, cx));
+        let dir = tempfile::tempdir().unwrap();
+        let path = write_file(dir.path(), 10);
+        let (_view, cx) = open(cx, path);
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("update").is_none(), "nothing to update");
+
+        // A newer release: the button appears next to the gear.
+        cx.update(|_, cx| {
+            UpdateState::init_with(Phase::Available(release), Method::Manual, cx);
+            cx.refresh_windows();
+        });
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("update").is_some(), "update offered");
+
+        // The menu switch turns the automatic check off.
+        click(cx, "settings");
+        assert!(cx.debug_bounds("settings-check-updates").is_some());
+        assert!(cx.update(|_, cx| SettingsState::get(cx).check_updates));
+        click(cx, "settings-auto-updates-switch");
+        assert!(!cx.update(|_, cx| SettingsState::get(cx).check_updates));
     }
 
     #[gpui_kit::test]

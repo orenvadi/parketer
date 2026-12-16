@@ -5,7 +5,8 @@ use std::sync::{Arc, LazyLock};
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{
-    ActiveTheme as _, WindowExt as _, button::Button, h_flex, kbd::Kbd, popover::Popover, v_flex,
+    ActiveTheme as _, Sizable as _, WindowExt as _, button::Button, h_flex, kbd::Kbd,
+    popover::Popover, switch::Switch, v_flex,
 };
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -13,6 +14,7 @@ use parketer_core::Lang;
 
 use crate::i18n::{T, t};
 use crate::settings::{SettingsState, ThemeChoice};
+use crate::update::{self, UpdateState};
 
 /// The application icon, 128 px, for the About window.
 const ICON_128: &[u8] = include_bytes!("../../../assets/icons/parketer-128.png");
@@ -60,6 +62,8 @@ const LIBRARIES: &[(&str, &str)] = &[
     ("chrono, chrono-tz", "MIT / Apache-2.0"),
     ("serde, serde_json", "MIT / Apache-2.0"),
     ("image", "MIT / Apache-2.0"),
+    ("ureq, rustls, sha2", "MIT / Apache-2.0"),
+    ("ring", "Apache-2.0 / ISC"),
     ("zstd, snap, brotli", "BSD-3-Clause"),
     ("lz4_flex", "MIT"),
     ("Lucide (icons)", "ISC"),
@@ -139,6 +143,34 @@ fn render_menu(cx: &mut Context<gpui_kit::component::popover::PopoverState>) -> 
         .child(div().h_1())
         .child(label(t(T::Theme)))
         .child(themes)
+        .child(div().my_1().h(px(1.)).bg(theme.border))
+        .child(menu_row(
+            "settings-check-updates",
+            t(T::CheckUpdates),
+            update::menu_hint(&UpdateState::phase(cx), settings.lang).into(),
+            |_, _, cx| update::menu_click(cx),
+            cx,
+        ))
+        .child(
+            h_flex()
+                .id("settings-auto-updates")
+                .justify_between()
+                .gap_4()
+                .px_2()
+                .h(px(32.))
+                .text_sm()
+                .child(t(T::AutoUpdates))
+                .child(
+                    div()
+                        .debug_selector(|| "settings-auto-updates-switch".into())
+                        .child(
+                            Switch::new("settings-auto-updates-switch")
+                                .small()
+                                .checked(settings.check_updates)
+                                .on_click(|on, _, cx| SettingsState::set_check_updates(*on, cx)),
+                        ),
+                ),
+        )
         .child(div().my_1().h(px(1.)).bg(theme.border))
         .child(menu_row(
             "settings-shortcuts",
