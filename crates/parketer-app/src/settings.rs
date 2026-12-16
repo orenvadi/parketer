@@ -32,10 +32,22 @@ impl ThemeChoice {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Settings {
     pub lang: Lang,
     pub theme: ThemeChoice,
+    /// Look for a new version at start and once a day.
+    pub check_updates: bool,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            lang: Lang::default(),
+            theme: ThemeChoice::default(),
+            check_updates: true,
+        }
+    }
 }
 
 /// The file format. Unknown or broken values fall back to the defaults one
@@ -46,6 +58,8 @@ struct SettingsFile {
     language: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     theme: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    check_updates: Option<bool>,
 }
 
 fn lang_code(lang: Lang) -> &'static str {
@@ -77,6 +91,7 @@ impl Settings {
                 .as_deref()
                 .and_then(ThemeChoice::parse)
                 .unwrap_or_default(),
+            check_updates: file.check_updates.unwrap_or(true),
         }
     }
 
@@ -91,6 +106,7 @@ impl Settings {
                 }
                 .into(),
             ),
+            check_updates: Some(self.check_updates),
         };
         serde_json::to_string_pretty(&file).unwrap_or_default()
     }
@@ -189,6 +205,10 @@ impl SettingsState {
         Self::change(cx, |s| s.theme = theme);
     }
 
+    pub fn set_check_updates(on: bool, cx: &mut App) {
+        Self::change(cx, |s| s.check_updates = on);
+    }
+
     fn change(cx: &mut App, f: impl FnOnce(&mut Settings)) {
         let mut settings = Self::get(cx);
         f(&mut settings);
@@ -222,6 +242,7 @@ mod tests {
         let s = Settings::default();
         assert_eq!(s.lang, Lang::Ru);
         assert_eq!(s.theme, ThemeChoice::System);
+        assert!(s.check_updates);
     }
 
     #[test]
@@ -233,12 +254,14 @@ mod tests {
         let s = Settings {
             lang: Lang::En,
             theme: ThemeChoice::Dark,
+            check_updates: false,
         };
         s.save(&file).unwrap();
         assert_eq!(Settings::load(&file), s);
         let text = fs::read_to_string(&file).unwrap();
         assert!(text.contains("\"language\": \"en\""), "{text}");
         assert!(text.contains("\"theme\": \"dark\""), "{text}");
+        assert!(text.contains("\"check_updates\": false"), "{text}");
     }
 
     #[test]

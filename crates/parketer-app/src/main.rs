@@ -15,6 +15,7 @@ mod paging;
 mod recent;
 mod settings;
 mod titlebar;
+mod update;
 mod view;
 mod windows;
 
@@ -57,6 +58,7 @@ fn main() {
             actions::bind_keys(cx);
             settings::SettingsState::init(cx);
             app::AppState::init(cx);
+            update::UpdateState::init(cx);
 
             if paths.is_empty() {
                 app::open_window(None, cx);

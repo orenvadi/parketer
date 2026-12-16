@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Updates: a few seconds after start, and once a day, Parketer asks GitHub
+  for the latest release. When there is a newer one, an “Update to X” button
+  appears next to the gear: it downloads the file for this system, checks
+  its SHA-256, installs it and offers a restart (the AppImage replaces
+  itself, the .msi installs after the restart, `Parketer.app` is replaced
+  from the .dmg). Builds that were not installed from a release file only
+  open the download page. The settings menu has “Check for updates” and a
+  switch for the automatic check.
+- The release workflow stops when the tag does not match the version in
+  `Cargo.toml`.
+
 - “About the file” window (the ⓘ button next to “Open…”, or Ctrl+I) shows
   what the Parquet footer says, in four tabs: a summary (rows, row groups,
   sizes, compression, created by, format version, page index), every

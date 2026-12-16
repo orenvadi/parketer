@@ -180,6 +180,23 @@ texts! {
     ThemeDark => "Тёмная", "Dark";
     Shortcuts => "Горячие клавиши", "Keyboard shortcuts";
     About => "О программе", "About Parketer";
+    CheckUpdates => "Проверить обновления", "Check for updates";
+    AutoUpdates => "Проверять автоматически", "Check automatically";
+    UpdChecking => "проверяем…", "checking…";
+    UpdLatest => "у вас последняя", "up to date";
+    UpdCheckFailed => "не удалось", "failed";
+    UpdReadyShort => "нужен перезапуск", "restart needed";
+    UpdInstallTip => "Скачать и установить новую версию", "Download and install the new version";
+    UpdOpenPageTip => "Открыть страницу загрузки", "Open the download page";
+    UpdDownloading => "Загрузка", "Downloading";
+    UpdRestart => "Перезапустить", "Restart";
+    UpdRestartTip => "Новая версия установлена. Перезапустите Parketer, чтобы перейти на неё",
+        "The new version is installed. Restart Parketer to start using it";
+    UpdRestartMsiTip => "Parketer закроется, установит новую версию и откроется снова",
+        "Parketer will close, install the new version and open again";
+    UpdFailed => "Не удалось обновить", "Update failed";
+    UpdFailedTip => "Открыть страницу загрузки и скачать новую версию вручную",
+        "Open the download page to get the new version manually";
     AboutDescription => "Просмотр и экспорт Parquet-файлов любого размера. Файл читается постранично и целиком в память не загружается.",
         "View and export Parquet files of any size. Files are read page by page and never loaded into memory all at once.";
     Version => "Версия", "Version";

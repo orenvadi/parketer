@@ -21,6 +21,12 @@ serde = { version = "1", features = ["derive"] }
 serde_json.workspace = true
 # The window icon type of GPUI (`image::RgbaImage`); same version as GPUI uses.
 image = { version = "0.25", default-features = false, features = ["png"] }
+# Updates: the latest GitHub Release and its file (HTTPS with rustls, no OpenSSL),
+# checked against the SHA-256 that GitHub publishes for every release file.
+# ring instead of ureq's default aws-lc-rs, which needs cmake and nasm on Windows.
+ureq = { version = "3", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+sha2 = "0.10"
 
 # The icon of parketer.exe (resource 1, which GPUI also takes for its windows).
 [target.'cfg(windows)'.build-dependencies]
